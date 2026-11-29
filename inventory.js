@@ -72,7 +72,7 @@ function renderInvModal(){
             oninput="window._invSearchW=this.value;renderInvModal();if(window.wsUpdSel)wsUpdSel();setTimeout(()=>{const e=document.getElementById('invSearchW');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)"
             style="width:100%;box-sizing:border-box;margin-bottom:.45rem;padding:.5rem .7rem;border-radius:9px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,monospace;font-weight:800;font-size:.85rem;text-align:center">`:'')
       +(invType==='730'?`
-        <div id="wsBulkBar" style="display:flex;align-items:center;gap:.5rem;padding:.45rem .6rem;border:1.5px dashed #0ea5e9;border-radius:10px;margin-bottom:.5rem;background:rgba(14,165,233,.05)">
+        <div id="wsBulkBar" style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.45rem .6rem;border:1.5px dashed #0ea5e9;border-radius:10px;margin-bottom:.5rem;background:rgba(14,165,233,.05)">
             <label style="display:flex;align-items:center;gap:.35rem;font-size:.74rem;font-weight:800;color:#0ea5e9;cursor:pointer">
                 <input type="checkbox" id="wsSelAll" onchange="wsToggleAll(this.checked)" style="width:16px;height:16px;accent-color:#0ea5e9"> تحديد الكل
             </label>
@@ -80,6 +80,8 @@ function renderInvModal(){
             <button onclick="wsBulkXfer()" style="border:none;border-radius:8px;background:#0ea5e9;color:#fff;padding:.4rem .7rem;font-size:.72rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🔨 تحويل المحدد لورشة</button>
             <button onclick="sellBarsToInvoice([...(window._invSel||[])])" style="border:none;border-radius:8px;background:#16a34a;color:#fff;padding:.4rem .7rem;font-size:.72rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🛒 بيع المحدد</button>
             <button onclick="meltBars()" style="border:none;border-radius:8px;background:#b45309;color:#fff;padding:.4rem .7rem;font-size:.72rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🫗 تذويب المحدد</button>
+            <button onclick="bulkToRaf()" style="border:none;border-radius:8px;background:#dc2626;color:#fff;padding:.4rem .7rem;font-size:.72rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🔥 رافيناج المحدد</button>
+            <button onclick="lendBars()" style="border:none;border-radius:8px;background:#7c3aed;color:#fff;padding:.4rem .7rem;font-size:.72rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🤝 تسليف المحدد</button>
         </div>`:'')
       +[...bars].reverse().map(b=>`
         <div class="bar-item">
@@ -214,6 +216,37 @@ window.confirmSell=()=>{
 };
 
 /* ═══════════ تحويل سبيكة مباشرة للرافيناج (بدون تنقل) ═══════════ */
+/* يملأ صفاً في فاتورة الرافيناج بسبيكة من المخزون (يرجع رقم الصف أو 0) */
+function _rafFillFromBar(type,id){
+    const bars=type==='24'?g24:g730;
+    const bar=bars.find(b=>b.id===id);
+    if(!bar||_rafSentIds.has(id))return 0;
+    let targetRow=-1;
+    for(let i=1;i<=rafRows;i++){
+        const wEl=document.getElementById('rafW_'+i);
+        if(wEl&&wEl.value.trim()===''){targetRow=i;break;}
+    }
+    if(targetRow===-1){ addRafRow(true); targetRow=rafRows; }
+    const wEl=document.getElementById('rafW_'+targetRow);
+    const kEl=document.getElementById('rafK_'+targetRow);
+    if(wEl)wEl.value=bar.w;
+    if(kEl)kEl.value=bar.k||730;
+    _rafSentIds.add(id);
+    return targetRow;
+}
+/* رافيناج المحدد: كل سبيكة مختارة تصبح صفاً (وزنها وعيارها) في فاتورة رافيناج،
+   وتخرج من المخزون بعينها عند حفظ الفاتورة (نفس آلية زر الرافيناج لكل سبيكة). */
+window.bulkToRaf=function(){
+    const ids=[...(window._invSel||[])].filter(id=>g730.some(b=>b.id===id));
+    if(!ids.length)return toast('حدّد سبيكة واحدة على الأقل','error');
+    let n=0, skip=0;
+    ids.forEach(id=>{ if(_rafSentIds.has(id)){skip++;return;} if(_rafFillFromBar('730',id))n++; });
+    if(typeof calcRaf==='function')calcRaf();
+    try{window._invSel.clear();}catch(e){}
+    closeModal('invModal');
+    switchPage('raffinage');
+    toast(`🔥 أُدرجت ${n} سبيكة في فاتورة الرافيناج${skip?` (${skip} مُدرجة سابقاً)`:''} — اختر الزبون واحفظ`,'success');
+};
 window.sendBarToRaf=(type,id)=>{
     const bars=type==='24'?g24:g730;
     const bar=bars.find(b=>b.id===id);
@@ -362,4 +395,79 @@ window.confirmMelt=function(){
     renderInvModal();
     if(window.wsUpdSel)try{wsUpdSel();}catch(e){}
     toast('🔥 تم التذويب — سبيكة جديدة في المخزون','success');
+};
+
+
+/* ═══ تسليف المحدد: السبائك تخرج من مخزون 730 ويُسجَّل مكافئ 730 ديناً على الزبون ═══
+   (حدث GT «أعطيت» بالذهب 730 مع barsRemove — نفس منطق التسليم، والتفاصيل: كل سبيكة بوزنها وعيارها) */
+window.lendBars=function(){
+    const bars=[...(window._invSel||[])].map(id=>g730.find(b=>b.id===id)).filter(Boolean);
+    if(!bars.length)return toast('حدّد سبيكة واحدة على الأقل','error');
+    const sumW=bars.reduce((t,b)=>t+(+b.w||0),0);
+    const eq=bars.reduce((t,b)=>t+(+b.w||0)*(+b.k||730)/730,0);
+    window._lendCtx={ids:bars.map(b=>b.id)};
+    let m=document.getElementById('lendModal');
+    if(!m){ m=document.createElement('div'); m.id='lendModal'; m.className='modal-overlay'; document.body.appendChild(m); }
+    m.innerHTML=`<div class="modal" style="max-width:440px;direction:rtl;font-family:Tajawal,sans-serif">
+        <div class="modal-handle"></div>
+        <h3 style="margin:.2rem 0 .7rem;color:#7c3aed">🤝 تسليف ${bars.length} سبيكة</h3>
+        <div style="max-height:30vh;overflow-y:auto;border:1px solid var(--border);border-radius:10px;margin-bottom:.6rem">
+          <table style="width:100%;border-collapse:collapse;font-size:.76rem">
+            <thead><tr style="background:var(--card2,#f3f4f6)"><th style="padding:.35rem">#</th><th>الوزن</th><th>العيار</th><th>مكافئ 730</th></tr></thead>
+            <tbody>${bars.map((b,i)=>`<tr style="border-top:1px solid var(--border);text-align:center">
+                <td style="padding:.3rem;color:var(--t3)">${i+1}</td>
+                <td style="font-family:monospace;font-weight:800" dir="ltr">${fmt(b.w,2)}</td>
+                <td style="font-family:monospace">${b.k||730}</td>
+                <td style="font-family:monospace;color:#7c3aed;font-weight:800" dir="ltr">${fmt((+b.w||0)*(+b.k||730)/730,2)}</td></tr>`).join('')}</tbody>
+            <tfoot><tr style="border-top:2px solid #7c3aed;font-weight:900;text-align:center">
+                <td style="padding:.35rem">Σ</td><td dir="ltr">${fmt(sumW,2)}</td><td></td><td dir="ltr" style="color:#7c3aed">${fmt(eq,2)}</td></tr></tfoot>
+          </table>
+        </div>
+        <input id="lendCust" list="customersDatalist" placeholder="👤 اسم الزبون" autocomplete="off" oninput="_lendPrev()"
+            style="width:100%;box-sizing:border-box;padding:.55rem;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:.9rem;margin-bottom:.45rem">
+        <input id="lendNote" placeholder="ملاحظة (اختياري)" autocomplete="off"
+            style="width:100%;box-sizing:border-box;padding:.5rem;border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:.82rem">
+        <div id="lendPrev" style="font-size:.76rem;font-weight:800;margin:.55rem 0;padding:.5rem .6rem;border-radius:9px;background:rgba(124,58,237,.07);color:var(--t2)">
+            يُسجَّل على الزبون: <b style="color:#7c3aed" dir="ltr">${fmt(eq,2)} غ</b> (ذهب 730)</div>
+        <div class="mactions" style="display:flex;gap:.5rem">
+            <button class="bgy" onclick="closeModal('lendModal')" style="flex:1">إلغاء</button>
+            <button class="bg" onclick="confirmLend()" style="flex:1;background:#7c3aed;border-color:#7c3aed">🤝 تسليف</button>
+        </div></div>`;
+    m.classList.add('active');
+    window._lendEq=eq;
+    setTimeout(()=>{ const e=document.getElementById('lendCust'); if(e)e.focus(); },250);
+};
+window._lendPrev=function(){
+    const c=(document.getElementById('lendCust')?.value||'').trim(), el=document.getElementById('lendPrev'); if(!el)return;
+    const eq=window._lendEq||0;
+    let h='يُسجَّل على الزبون: <b style="color:#7c3aed" dir="ltr">'+fmt(eq,2)+' غ</b> (ذهب 730)';
+    if(c){ const cur=getCustBal(c,'ذهب 730'), after=cur+eq;
+        h+='<br>رصيد '+c+' (730): <span dir="ltr">'+fmt(cur,2)+'</span> → <b dir="ltr" style="color:'+(after>0.001?'var(--rd)':'var(--gr)')+'">'+fmt(after,2)+'</b>'; }
+    el.innerHTML=h;
+};
+window.confirmLend=function(){
+    const c=(document.getElementById('lendCust')?.value||'').trim();
+    if(!c)return toast('اكتب اسم الزبون','error');
+    const ids=((window._lendCtx||{}).ids||[]);
+    const bars=ids.map(id=>g730.find(b=>b.id===id)).filter(Boolean);
+    if(bars.length!==ids.length)return toast('بعض السبائك لم تعد في المخزون — أعد التحديد','error');
+    const eq=Math.round(bars.reduce((t,b)=>t+(+b.w||0)*(+b.k||730)/730,0)*1000)/1000;
+    const totW=bars.reduce((t,b)=>t+(+b.w||0),0);
+    const ks=[...new Set(bars.map(b=>+b.k||730))];
+    const userNote=(document.getElementById('lendNote')?.value||'').trim();
+    const note='تسليف '+bars.length+' سبيكة'+(userNote?' — '+userNote:'');
+    const nowStr=new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+    emitEvent('GT',
+        {gtType:'give',c,m:'ذهب 730',finalAmount:eq,realW:totW,realK:(ks.length===1?ks[0]:730),note,
+         barsAdd:[],barsRemove:bars.map(b=>b.id),barUpdates:[]},
+        {op:{c,t:'أعطيت',m:'ذهب 730',a:eq,_ts:Date.now(),dt:nowStr,note,
+             realW:totW,realK:(ks.length===1?ks[0]:'متعدد'),
+             barsList:bars.map(b=>({w:+b.w||0,k:+b.k||730}))}}
+    );
+    try{window._invSel.clear();}catch(e){}
+    closeModal('lendModal');
+    if(typeof renderInvModal==='function')renderInvModal();
+    if(typeof updAll==='function')updAll();
+    if(typeof save==='function')save();
+    toast(`🤝 سُلِّفت ${bars.length} سبيكة لـ ${c} — ${fmt(eq,2)} غ (730)`,'success');
 };
