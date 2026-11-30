@@ -1,4 +1,4 @@
-window.APP_JS_VER='v453';
+window.APP_JS_VER='v454';
 /* ═══════════ STATE ═══════════ */
 let B={دينار:0,'ذهب 730':0,'ذهب 24':0,دولار:0,vg730:0,vg24:0};
 let ops=[],invoices=[],debts=[],loans=[],rafInvoices=[],dollInvoices=[],dubaiInvoices=[];
@@ -5344,12 +5344,13 @@ window._calcMonthProfit=function(mk){
         const _dedNow=_gpNow*0.001/0.730;
         (dubaiInvoices||[]).filter(x=>inM(x.dt)&&x.usd>0&&x.w>0).forEach(x=>{
             const _xts=(()=>{const m=String(x.dt||'').match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?new Date(+m[3],+m[2]-1,+m[1]).getTime():0;})();
-            const rt=(typeof _lastDollarSellRate==='function'?_lastDollarSellRate(_xts):0)||(x.rate||0)||dollarRate||0; if(!(rt>0))return;
+            const rt=(+x.usdRate>0?x.usdRate:0)||(typeof _lastDollarSellRate==='function'?_lastDollarSellRate(_xts):0)||(x.rate||0)||dollarRate||0; if(!(rt>0))return;
             const eq730=Math.round((x.w/0.730)*10)/10;
             const gpr=(x.usd-x.w*_shpP)*rt/eq730/100;
             const gprR=Math.round((gpr-_dedNow)/1000)*1000;
-            sellDz+=gprR*eq730;
-            sellW+=eq730;
+            /* شراء دبي = مشتريات (ذهب دخل) · بيع دبي = مبيعات — كانت كلها تُحسب بيعاً */
+            if(x.isBuy){ buyDz+=gprR*eq730; buyW+=eq730; }
+            else { sellDz+=gprR*eq730; sellW+=eq730; }
         });
         let trade=0;
         if(buyW>0.001&&sellW>0.001){
@@ -5387,13 +5388,15 @@ window.openProfitModal=function(sel){
     const _dedNow=_gpNow*0.001/0.730;   /* خصم خسارة التكرير 1‰ (كالأرشيف) */
     (dubaiInvoices||[]).filter(x=>inM(x.dt)&&x.usd>0&&x.w>0).forEach(x=>{
         const _xts=(()=>{const m=String(x.dt||'').match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?new Date(+m[3],+m[2]-1,+m[1]).getTime():0;})();
-        const rt=(typeof _lastDollarSellRate==='function'?_lastDollarSellRate(_xts):0)||(x.rate||0)||dollarRate||0;
+        const rt=(+x.usdRate>0?x.usdRate:0)||(typeof _lastDollarSellRate==='function'?_lastDollarSellRate(_xts):0)||(x.rate||0)||dollarRate||0;
         if(!(rt>0))return;
         /* نفس صيغة الأرشيف: سعر الغرام مقرّب لأقرب 1000، مرجّح بالمكافئ 730 */
         const eq730=Math.round((x.w/0.730)*10)/10;
         const gpr=(x.usd-x.w*_shpP)*rt/eq730/100;
         const gprR=Math.round((gpr-_dedNow)/1000)*1000;
-        sellDz+=gprR*eq730; sellW+=eq730;
+        /* شراء دبي يدخل جانب الشراء، بيع دبي جانب البيع */
+        if(x.isBuy){ buyDz+=gprR*eq730; buyW+=eq730; }
+        else { sellDz+=gprR*eq730; sellW+=eq730; }
     });
     let trade=0,matchedW=0,avgS=0,avgB=0;
     if(buyW>0.001&&sellW>0.001){
