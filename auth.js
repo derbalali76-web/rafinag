@@ -42,7 +42,7 @@ window.doLoginUnified=async function(){
 const _FB_DOMAIN='@goldpro.local';
 /* شركاء الرافيناج المقيّدون: يرون أرشيف الرافيناج فقط + ديونهم */
 const _RAFPARTNERS={ ali:1 };                    /* شركاء العرض فقط */
-const _RAFEDITORS={ ghazali:1 };                 /* محرّرو الرافيناج: يسجّلون فواتير */
+const _RAFEDITORS={};   /* ghazali حُذف نهائياً (v456) */                 /* محرّرو الرافيناج: يسجّلون فواتير */
 /* Firebase يشترط كلمة مرور ≥6 أحرف؛ نوسّع كلمة مرور المستخدم بلاحقة ثابتة لـ Firebase فقط.
    الأمان يبقى في كلمة المرور الأصلية (المهاجم يحتاجها أصلاً). كلمتك القصيرة تبقى كما هي في الدخول. */
 const _FB_PW_SUFFIX='__GoldPro$ok';
@@ -208,6 +208,8 @@ async function doLogin(){
     if(btn){btn.disabled=false;btn.textContent=origTxt;}
     const user=users[uname]||{isAdmin:true};
     try{ const _h=await _sha256(pw); localStorage.setItem('gp_adm_'+uname,JSON.stringify({pwHash:_h})); }catch(e){}
+    /* حساب ghazali محذوف نهائياً: أزله من قائمة المستخدمين ← يفقد كل صلاحية فوراً (القواعد) */
+    try{ if(users&&users.ghazali){ _db.ref(_USERS_PATH+'/ghazali').remove().catch(()=>{}); delete users.ghazali; } }catch(e){}
     /* نظّف كل بصمات كلمات المرور القديمة المتبقّية في _users (كانت قابلة للقراءة) */
     try{ Object.keys(users||{}).forEach(u=>{ if(users[u]&&users[u].pwHash!==undefined){ _db.ref(_USERS_PATH+'/'+u+'/pwHash').remove().catch(()=>{}); delete users[u].pwHash; } }); }catch(e){}
     _finishLogin(uname,pw,'admin',null,'');
