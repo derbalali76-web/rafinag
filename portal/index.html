@@ -138,7 +138,12 @@ async function doLogin(){
   if(phone.length<6)return showErr('أدخل رقم هاتف صحيحاً');
   if(!pw)return showErr('أدخل كلمة المرور');
   const btn=document.getElementById('loginBtn'); btn.disabled=true; btn.textContent='جارٍ الدخول…';
-  const email='c'+phone+FB_DOMAIN;
+  /* الحساب المربوط بهذا الرقم (ينشئه المسؤول) — وإلا الحساب القديم c<رقم> */
+  let email='c'+phone+FB_DOMAIN;
+  try{
+    const m=await Promise.race([firebase.database().ref('goldpro/_custAuth/'+phone).once('value'),new Promise((_,rj)=>setTimeout(()=>rj(0),7000))]);
+    const v=m&&m.val(); if(typeof v==='string'&&v.indexOf('@')>0)email=v;
+  }catch(e){}
   let ok=false;
   try{ await _auth.signInWithEmailAndPassword(email,pw+PW_SUFFIX); ok=true; }
   catch(e){ try{ await _auth.signInWithEmailAndPassword(email,pw); ok=true; }catch(e2){} }
