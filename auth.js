@@ -6,8 +6,8 @@ let _usersCache={};
 /* ═══ الأدوار — مطابقة لِـ rafinag ═══
    admin: كل شيء | worker: ورشته فقط | customer: كشف حسابه فقط (قراءة) */
 const _WORKERS={
-    dahmoun:{pw:'0000',workshop:'workshop1',wsName:'دحمون',accent:'#0EA5E9'},
-    salah:  {pw:'1111',workshop:'workshop2',wsName:'صلاح', accent:'#8B5CF6'}
+    dahmoun:{workshop:'workshop1',wsName:'دحمون',accent:'#0EA5E9'},
+    salah:  {workshop:'workshop2',wsName:'صلاح', accent:'#8B5CF6'}
 };
 let _sessionRole='admin',_sessionWs=null,_sessionCustName='';
 
@@ -41,8 +41,8 @@ window.doLoginUnified=async function(){
    هذا يضمن نفس الـ UID على كل الأجهزة بدل Anonymous الذي يعطي UID مختلف لكل جهاز */
 const _FB_DOMAIN='@goldpro.local';
 /* شركاء الرافيناج المقيّدون: يرون أرشيف الرافيناج فقط + ديونهم */
-const _RAFPARTNERS={ ali:'1998' };                    /* شركاء العرض فقط */
-const _RAFEDITORS={ ghazali:'1970' };                 /* محرّرو الرافيناج: يسجّلون فواتير */
+const _RAFPARTNERS={ ali:1 };                    /* شركاء العرض فقط */
+const _RAFEDITORS={ ghazali:1 };                 /* محرّرو الرافيناج: يسجّلون فواتير */
 /* Firebase يشترط كلمة مرور ≥6 أحرف؛ نوسّع كلمة مرور المستخدم بلاحقة ثابتة لـ Firebase فقط.
    الأمان يبقى في كلمة المرور الأصلية (المهاجم يحتاجها أصلاً). كلمتك القصيرة تبقى كما هي في الدخول. */
 const _FB_PW_SUFFIX='__GoldPro$ok';
@@ -105,10 +105,20 @@ function _loadUsers(){
             clearTimeout(t);
             _usersCache=snap.val()||{};
             res(_usersCache);
-        });
+        },()=>{ clearTimeout(t); res(_usersCache); });   /* مقفلة قبل الدخول → لا انتظار */
     });
 }
 
+/* القائمة مقفلة على غير المسجّلين: أعد تحميلها فور تأكّد جلسة Firebase (الدخول التلقائي) */
+try{
+    firebase.auth().onAuthStateChanged(u=>{
+        if(!u||Object.keys(_usersCache||{}).length)return;
+        _loadUsers().then(()=>{
+            try{ if(typeof _applyRoleUI==='function')_applyRoleUI(); }catch(e){}
+            try{ if(typeof updAll==='function')updAll(); }catch(e){}
+        }).catch(()=>{});
+    });
+}catch(e){}
 async function _saveUser(uname,isAdmin=false){
     const merged={...(_usersCache[uname]||{}),isAdmin};
     delete merged.pwHash;
@@ -176,29 +186,7 @@ async function doLogin(){
     const origTxt=btn?btn.textContent:'';
     if(btn){btn.disabled=true;btn.textContent='⏳ جاري التحقق...';}
 
-    let users;
-    try{users=await _loadUsers();}catch(e){users=_usersCache;}
-
-    /* قاعدة جديدة فارغة: أول دخول يُنشئ حساب admin بكلمة السر المُدخَلة
-       الترتيب مهم: مصادقة Firebase أولاً (القواعد تشترط auth للكتابة في _users) */
-    if(!users[uname]){
-        if(Object.keys(users).length===0){
-            const _authOk=await _fbSignInEmail(uname,pw,true);
-            if(!_authOk){
-                if(btn){btn.disabled=false;btn.textContent=origTxt;}
-                return _showLoginErr('تعذّر إنشاء الحساب — فعّل Email/Password في Authentication');
-            }
-            try{ await _saveUser(uname,true); users=_usersCache; }
-            catch(e){ if(btn){btn.disabled=false;btn.textContent=origTxt;} return _showLoginErr('تعذّر الحفظ — انشر قواعد Realtime Database'); }
-        }else{
-            if(btn){btn.disabled=false;btn.textContent=origTxt;}
-            return _showLoginErr('حساب المسؤول غير موجود');
-        }
-    }
-    const user=users[uname];
-
-    /* ── مسار أوفلاين: إن لا نت وللأدمين نسخة محلية، تحقّق من بصمة كلمة المرور ──
-       (المسار المتصل أدناه يبقى يتحقّق عبر Firebase حصراً — الأقوى) */
+    /* ── أوفلاين: تحقّق من بصمة كلمة المرور المحفوظة محلياً ── */
     if(!navigator.onLine){
         try{
             const _cached=JSON.parse(localStorage.getItem('gp_adm_'+uname)||'null');
@@ -212,15 +200,16 @@ async function doLogin(){
         if(btn){btn.disabled=false;btn.textContent=origTxt;}
         return _showLoginErr('أول دخول يحتاج اتصالاً بالإنترنت');
     }
-
-    /* التحقّق من كلمة المرور عبر مصادقة Firebase حصراً (لا بصمة مخزّنة تُكسَر) */
-    const _ok=await _fbSignInEmail(uname,pw,true);
+    /* ── متصل: مصادقة Firebase أولاً (قائمة المستخدمين مقفلة على غير المسجّلين) — لا إنشاء حسابات ── */
+    const _ok=await _fbSignInEmail(uname,pw,false);
+    if(!_ok){ if(btn){btn.disabled=false;btn.textContent=origTxt;} return _showLoginErr('كلمة المرور خاطئة'); }
+    let users;
+    try{users=await _loadUsers();}catch(e){users=_usersCache;}
     if(btn){btn.disabled=false;btn.textContent=origTxt;}
-    if(!_ok)return _showLoginErr('كلمة المرور خاطئة');
-    /* احفظ بصمة كلمة المرور محلياً للدخول الأوفلاين لاحقاً */
+    const user=users[uname]||{isAdmin:true};
     try{ const _h=await _sha256(pw); localStorage.setItem('gp_adm_'+uname,JSON.stringify({pwHash:_h})); }catch(e){}
-    /* نظّف أي بصمة قديمة متبقّية في _users */
-    try{ if(user.pwHash!==undefined) _saveUser(uname,!!user.isAdmin); }catch(e){}
+    /* نظّف كل بصمات كلمات المرور القديمة المتبقّية في _users (كانت قابلة للقراءة) */
+    try{ Object.keys(users||{}).forEach(u=>{ if(users[u]&&users[u].pwHash!==undefined){ _db.ref(_USERS_PATH+'/'+u+'/pwHash').remove().catch(()=>{}); delete users[u].pwHash; } }); }catch(e){}
     _finishLogin(uname,pw,'admin',null,'');
 }
 
@@ -274,21 +263,11 @@ async function doLoginWorker(uname,pw){
     const seed=_WORKERS[uname];
     if(!seed)return _showLoginErr('حساب ورشة غير معروف (dahmoun أو salah)');
     if(!pw)return _showLoginErr('أدخل كلمة المرور');
-    let users;
-    try{users=await _loadUsers();}catch(e){users=_usersCache;}
-    if(!users[uname]){
-        /* أول دخول لهذا العامل: كلمة السر يجب أن تطابق كلمة rafinag الأصلية
-           الترتيب: مصادقة أولاً ثم كتابة _users (القواعد تشترط auth) */
-        if(pw!==seed.pw)return _showLoginErr('كلمة المرور خاطئة');
-        const _authOk=await _fbSignInEmail(uname,pw,true);
-        if(!_authOk)return _showLoginErr('تعذّر إنشاء الحساب — تحقّق من الاتصال');
-        try{await _saveUserMeta(uname,{isAdmin:false,role:'worker',workshop:seed.workshop});}
-        catch(e){return _showLoginErr('تعذّر الحفظ — انشر قواعد Realtime Database');}
-        try{localStorage.setItem('gp12_wpw_'+uname,pw);}catch(e){}
-        return _finishLogin(uname,pw,'worker',seed.workshop,'');
-    }
-    const _ok=await _fbSignInEmail(uname,pw,true);
+    /* مصادقة أولاً — لا إنشاء حسابات جديدة */
+    const _ok=await _fbSignInEmail(uname,pw,false);
     if(!_ok)return _showLoginErr('كلمة المرور خاطئة');
+    let users; try{users=await _loadUsers();}catch(e){users=_usersCache;}
+    if(users&&Object.keys(users).length&&!users[uname]){ try{firebase.auth().signOut();}catch(e){} return _showLoginErr('الحساب غير مفعّل — تواصل مع المسؤول'); }
     try{localStorage.setItem('gp12_wpw_'+uname,pw);}catch(e){}
     _finishLogin(uname,pw,'worker',seed.workshop,'');
 }
@@ -297,20 +276,13 @@ async function doLoginWorker(uname,pw){
 async function doLoginPartner(uname,pw){
     document.getElementById('loginErr').style.display='none';
     if(!pw)return _showLoginErr('أدخل كلمة المرور');
-    const seedPw=_RAFPARTNERS[uname];
-    const dispName=uname.charAt(0).toUpperCase()+uname.slice(1);   /* Ali / Ghazali */
-    let users;
-    try{users=await _loadUsers();}catch(e){users=_usersCache;}
-    if(!users[uname]){
-        if(pw!==seedPw)return _showLoginErr('كلمة المرور خاطئة');
-        const _authOk=await _fbSignInEmail(uname,pw,true);
-        if(!_authOk)return _showLoginErr('تعذّر إنشاء الحساب — تحقّق من الاتصال');
-        try{await _saveUserMeta(uname,{isAdmin:false,role:'rafpartner'});}
-        catch(e){return _showLoginErr('تعذّر الحفظ — انشر قواعد Realtime Database');}
-        return _finishLogin(uname,pw,'rafpartner',null,dispName);
-    }
-    const _ok=await _fbSignInEmail(uname,pw,true);
+    if(!_RAFPARTNERS[uname])return _showLoginErr('حساب غير معروف');
+    const dispName=uname.charAt(0).toUpperCase()+uname.slice(1);
+    /* مصادقة أولاً — لا إنشاء حسابات جديدة */
+    const _ok=await _fbSignInEmail(uname,pw,false);
     if(!_ok)return _showLoginErr('كلمة المرور خاطئة');
+    let users; try{users=await _loadUsers();}catch(e){users=_usersCache;}
+    if(users&&Object.keys(users).length&&!users[uname]){ try{firebase.auth().signOut();}catch(e){} return _showLoginErr('الحساب غير مفعّل — تواصل مع المسؤول'); }
     _finishLogin(uname,pw,'rafpartner',null,dispName);
 }
 
@@ -318,20 +290,13 @@ async function doLoginPartner(uname,pw){
 async function doLoginRafEditor(uname,pw){
     document.getElementById('loginErr').style.display='none';
     if(!pw)return _showLoginErr('أدخل كلمة المرور');
-    const seedPw=_RAFEDITORS[uname];
+    if(!_RAFEDITORS[uname])return _showLoginErr('حساب غير معروف');
     const dispName=uname.charAt(0).toUpperCase()+uname.slice(1);
-    let users;
-    try{users=await _loadUsers();}catch(e){users=_usersCache;}
-    if(!users[uname]){
-        if(pw!==seedPw)return _showLoginErr('كلمة المرور خاطئة');
-        const _authOk=await _fbSignInEmail(uname,pw,true);
-        if(!_authOk)return _showLoginErr('تعذّر إنشاء الحساب — تحقّق من الاتصال');
-        try{await _saveUserMeta(uname,{isAdmin:false,role:'rafeditor'});}
-        catch(e){return _showLoginErr('تعذّر الحفظ — انشر قواعد Realtime Database');}
-        return _finishLogin(uname,pw,'rafeditor',null,dispName);
-    }
-    const _ok=await _fbSignInEmail(uname,pw,true);
+    /* مصادقة أولاً — لا إنشاء حسابات جديدة */
+    const _ok=await _fbSignInEmail(uname,pw,false);
     if(!_ok)return _showLoginErr('كلمة المرور خاطئة');
+    let users; try{users=await _loadUsers();}catch(e){users=_usersCache;}
+    if(users&&Object.keys(users).length&&!users[uname]){ try{firebase.auth().signOut();}catch(e){} return _showLoginErr('الحساب غير مفعّل — تواصل مع المسؤول'); }
     _finishLogin(uname,pw,'rafeditor',null,dispName);
 }
 
@@ -380,7 +345,7 @@ async function doLoginCustomer(phone,pw){
         /* احفظ محلياً للدخول الأوفلاين لاحقاً */
         try{localStorage.setItem('gp_cust_'+phone,JSON.stringify({name:rec.name,pwHash:rec.pwHash}));}catch(e){}
     }
-    const _ok=await _fbSignInEmail(uname,pw,true);
+    const _ok=await _fbSignInEmail(uname,pw,false);
     if(!_ok){
         if(_offlineName)return _finishLogin(uname,pw,'customer',null,_offlineName);
         return _showLoginErr('كلمة المرور خاطئة');
@@ -389,6 +354,7 @@ async function doLoginCustomer(phone,pw){
 }
 
 async function setupFirstUser(){
+    return toast('🔒 إنشاء حسابات جديدة مقفل','error');
     const uname=(document.getElementById('setupUser').value||'').trim().toLowerCase();
     const pw=document.getElementById('setupPw').value;
     const pw2=document.getElementById('setupPw2').value;
@@ -444,6 +410,7 @@ async function changePw(){
 }
 
 async function addUser(){
+    return toast('🔒 إنشاء مستخدمين جدد مقفل','error');
     const uname=(document.getElementById('newUserName').value||'').trim().toLowerCase();
     const pw=document.getElementById('newUserPw').value;
     if(!uname||uname.length<3)return toast('اسم المستخدم ضعيف','error');
@@ -840,6 +807,19 @@ window._cpShowPhotos=function(){
 
 /* ═══════════════ حسابات الزبائن (رقم هاتف → اسم) — للمسؤول ═══════════════ */
 let _custAccCache={};
+/* ═══ حساب Firebase للزبون يُنشئه الأدمين (نسخة Firebase ثانوية — جلسة الأدمين لا تتأثر).
+   البريد فريد لكل إنشاء: c<phone>_<code>@goldpro.local ويُحفظ في _custAuth/<phone>.
+   البوابة تقرأ هذا البريد وتدخل به فقط (لا تُنشئ حسابات) — القواعد لا تقبل إلا هذا الحساب. ═══ */
+window._CUST_AUTH_PATH='goldpro/_custAuth';
+async function _createCustAuth(phone,pw){
+    let sec;
+    try{ sec=firebase.app('gpSec'); }catch(e){ sec=firebase.initializeApp(firebase.app().options,'gpSec'); }
+    const email='c'+phone+'_'+Date.now().toString(36)+_FB_DOMAIN;
+    await sec.auth().createUserWithEmailAndPassword(email,_fbPw(pw));
+    try{ await sec.auth().signOut(); }catch(e){}
+    await _db.ref(window._CUST_AUTH_PATH+'/'+phone).set(email);
+    return email;
+}
 async function addCustomerAccount(){
     const phone=(document.getElementById('newCustPhone').value||'').replace(/[^0-9]/g,'');
     const name=(document.getElementById('newCustName').value||'').trim();
@@ -850,6 +830,8 @@ async function addCustomerAccount(){
     const pwHash=await _sha256(pw);
     await _db.ref(_CUSTS_PATH+'/'+phone).set({name,pwHash});
     _custAccCache[phone]={name,pwHash};
+    try{ await _createCustAuth(phone,pw); }
+    catch(e){ toast('⚠️ رُبط الاسم لكن تعذّر إنشاء حساب الدخول: '+((e&&e.code)||'')+' — أعد تعيين كلمة السر 🔑','error'); }
     document.getElementById('newCustPhone').value='';document.getElementById('newCustName').value='';document.getElementById('newCustPw').value='';
     toast('✅ رُبط الزبون: '+name+' ← '+phone,'success');
     renderCustAccounts();
@@ -857,6 +839,7 @@ async function addCustomerAccount(){
 async function deleteCustomerAccount(phone){
     if(!confirm('حذف حساب الزبون المرتبط بالرقم '+phone+'؟'))return;
     await _db.ref(_CUSTS_PATH+'/'+phone).remove();
+    try{ await _db.ref(window._CUST_AUTH_PATH+'/'+phone).remove(); }catch(e){}
     delete _custAccCache[phone];
     toast('✅ تم الحذف','success');renderCustAccounts();
 }
@@ -886,6 +869,8 @@ async function resetCustomerPw(phone){
         const pwHash=await _sha256(pw);
         await _db.ref(_CUSTS_PATH+'/'+phone).update({pwHash});
         _custAccCache[phone].pwHash=pwHash;
+        /* حساب دخول جديد بكلمة السر الجديدة — القديم يفقد الصلاحية تلقائياً */
+        await _createCustAuth(phone,pw);
         toast('✅ عُيّنت كلمة سر جديدة للزبون «'+rec.name+'» — أبلغه بها','success');
     }catch(e){ toast('تعذّر الحفظ — تحقّق من الاتصال','error'); }
 }
