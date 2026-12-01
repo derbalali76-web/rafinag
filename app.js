@@ -1,4 +1,4 @@
-window.APP_JS_VER='v456';
+window.APP_JS_VER='v459';
 /* ═══════════ STATE ═══════════ */
 let B={دينار:0,'ذهب 730':0,'ذهب 24':0,دولار:0,vg730:0,vg24:0};
 let ops=[],invoices=[],debts=[],loans=[],rafInvoices=[],dollInvoices=[],dubaiInvoices=[];
@@ -532,6 +532,10 @@ function openSettings(){
     const isAdmin=_usersCache[_currentUser]?.isAdmin;
     const ap=document.getElementById('adminPanel');
     if(ap)ap.style.display=isAdmin?'block':'none';
+    const au=document.getElementById('adminUsersBox'); if(au)au.style.display=isAdmin?'block':'none';
+    /* الأقسام: الأسعار مفتوحة، والباقي مطويّ عند كل فتح */
+    document.querySelectorAll('#settingsModal .st-sec').forEach(x=>x.classList.toggle('open',x.id==='stPrices'));
+    try{ const b=document.querySelector('#settingsModal .st-body'); if(b)b.scrollTop=0; }catch(e){}
     if(isAdmin){renderUsersList();if(typeof renderCustAccounts==='function')renderCustAccounts();}
     try{ const vi=document.getElementById('visionKeyInput'); if(vi)vi.value=_getVisionKey(); }catch(e){}
     /* قسم تيليجرام — للأدمين فقط */
@@ -542,6 +546,13 @@ function openSettings(){
     document.getElementById('settingsModal').classList.add('active');
     setTimeout(()=>document.getElementById('settingGoldPrice').focus(),320);
 }
+window.stToggle=function(h){
+    const sec=h.closest('.st-sec'); if(!sec)return;
+    const willOpen=!sec.classList.contains('open');
+    document.querySelectorAll('#settingsModal .st-sec').forEach(x=>{ if(x!==sec&&x.id!=='stPrices')x.classList.remove('open'); });
+    sec.classList.toggle('open',willOpen);
+    if(willOpen)setTimeout(()=>{ try{sec.scrollIntoView({block:'nearest',behavior:'smooth'});}catch(e){} },60);
+};
 function saveSettings(){
     const gp=parseFloat(document.getElementById('settingGoldPrice').value);
     const dr=parseFloat(document.getElementById('settingDollarRate').value);
@@ -968,6 +979,19 @@ function toast(m,t='success'){
     clearTimeout(el._t);
     el._t=setTimeout(()=>el.classList.remove('show'),2800);
 }
+/* ═══ الضغط على الخلفية يُغلق أي نافذة (والإعدادات خاصة) ═══
+   يُغلق فقط إن بدأ الضغط وانتهى على الخلفية نفسها (لا يُغلق عند سحب/تحديد نص ينتهي خارجها). */
+(function(){
+    let _downOv=null;
+    const isOv=t=>t&&t.classList&&t.classList.contains('modal-overlay');
+    document.addEventListener('pointerdown',e=>{ _downOv=isOv(e.target)?e.target:null; },true);
+    document.addEventListener('click',e=>{
+        const t=e.target;
+        if(!isOv(t)||t!==_downOv||!t.isConnected)return;
+        if(!t.classList.contains('active'))return;
+        try{ if(t.id&&typeof closeModal==='function')closeModal(t.id); else t.classList.remove('active'); }catch(_){ t.classList.remove('active'); }
+    });
+})();
 function closeModal(id){
     const er=window._editRestore;
     if(er&&er.modalId===id){ window._editRestore=null; if(typeof _reemitSnapshot==='function')_reemitSnapshot(er.snap); toast('↩️ أُلغي التعديل واستُعيدت الفاتورة','info'); }
@@ -4675,37 +4699,70 @@ window.switchPage=(p)=>{
     }
 };
 
-/* ═══════════ LIVE SPOT PRICE ═══════════ */
+/* ═══════════ LIVE SPOT PRICE ═══════════
+   عدة مصادر بالتوازي (لا تأخّر إن تعطّل أحدها) — الأولوية للأحدث والأدق:
+   1) Swissquote (بنك سويسري): bid/ask حيّ يتحدّث كل ثانية — نأخذ المتوسط.
+   2) gold-api.com (المصدر السابق).
+   3) Binance PAXG/USDT (توكن مغطّى بذهب فعلي، حيّ 24/7) — احتياط أخير.
+   التحديث كل 10 ث + فوراً عند العودة للتطبيق. لا يمسّ حصة Firebase. */
+let _spotSrc='', _spotAt=0, _spotBusy=false;
+function _spotFetch(url,ms){
+    const ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+    const t=setTimeout(()=>{ try{ctl&&ctl.abort();}catch(e){} },ms||6000);
+    return fetch(url,{cache:'no-store',signal:ctl?ctl.signal:undefined}).then(r=>{ clearTimeout(t); if(!r.ok)throw new Error(r.status); return r.json(); });
+}
+const _SPOT_SOURCES=[
+    {name:'Swissquote', get:async()=>{
+        const d=await _spotFetch('https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD');
+        const rows=Array.isArray(d)?d:[];
+        for(const row of rows){
+            const pp=row&&row.spreadProfilePrices||[];
+            const p=pp.find(x=>x&&x.spreadProfile==='prime')||pp[0];
+            if(p&&p.bid>0&&p.ask>0)return {price:(+p.bid + +p.ask)/2, ts:+row.ts||Date.now()};
+        }
+        throw new Error('no quote');
+    }},
+    {name:'gold-api', get:async()=>{
+        const d=await _spotFetch('https://api.gold-api.com/price/XAU');
+        if(!(d&&d.price>0))throw new Error('no price');
+        const ts=d.updatedAt?Date.parse(d.updatedAt):Date.now();
+        return {price:+d.price, ts:isNaN(ts)?Date.now():ts};
+    }},
+    {name:'PAXG', get:async()=>{
+        const d=await _spotFetch('https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT');
+        if(!(d&&+d.price>0))throw new Error('no price');
+        return {price:+d.price, ts:Date.now()};
+    }}
+];
 async function fetchSpotPrice(){
+    if(_spotBusy)return; _spotBusy=true;
     const el=document.getElementById('spotPriceDisplay');
     const badge=document.getElementById('spotBadge');
-    const fmt2=v=>fmt(v,2);
-    const show=(price)=>{
-        el.textContent='XAU '+fmt2(price)+' $/أوقية';
-        badge.classList.remove('spot-loading');
-        badge.title='سعر الذهب العالمي اللحظي (XAU/USD) — آخر تحديث: '+new Date().toLocaleTimeString('ar-DZ');
+    try{
+        const res=await Promise.allSettled(_SPOT_SOURCES.map(s=>s.get()));
+        /* أول مصدر ناجح حسب الأولوية؛ وإن كان قديماً (> 3 دقائق) وغيره أحدث، خذ الأحدث */
+        const ok=res.map((r,i)=>r.status==='fulfilled'&&r.value&&r.value.price>0?{...r.value,name:_SPOT_SOURCES[i].name}:null).filter(Boolean);
+        if(!ok.length){
+            if(!liveSpotPrice&&el){ el.textContent='السعر غير متاح'; }
+            if(badge)badge.classList.add('spot-loading');
+            return;
+        }
+        let pick=ok[0];
+        const newest=ok.reduce((a,b)=>b.ts>a.ts?b:a,ok[0]);
+        if(Date.now()-pick.ts>180000&&newest.ts>pick.ts)pick=newest;
+        liveSpotPrice=pick.price; _spotSrc=pick.name; _spotAt=Date.now();
+        if(el)el.textContent='XAU '+fmt(pick.price,2)+' $/أوقية';
+        if(badge){
+            badge.classList.remove('spot-loading');
+            badge.title='سعر الذهب العالمي اللحظي (XAU/USD) — المصدر: '+pick.name+' — آخر تحديث: '+new Date().toLocaleTimeString('ar-DZ');
+        }
         if(typeof _refreshDubaiSell==='function') _refreshDubaiSell();
-    };
-    /* 1. gold-api.com — مجاني، يدعم CORS */
-    try{
-        const r=await fetch('https://api.gold-api.com/price/XAU',{cache:'no-store'});
-        if(!r.ok)throw new Error();
-        const d=await r.json();
-        const price=d?.price;
-        if(price&&!isNaN(price)){liveSpotPrice=price;show(price);autoCalcDubai();return}
-    }catch{}
-    /* 2. metals.live — احتياطي */
-    try{
-        const r=await fetch('https://api.metals.live/v1/spot/gold',{cache:'no-store'});
-        if(!r.ok)throw new Error();
-        const d=await r.json();
-        const price=d?.price??d?.gold??d?.[0]?.gold;
-        if(price&&!isNaN(price)){liveSpotPrice=price;show(price);autoCalcDubai();return}
-    }catch{}
-    /* 3. فشل كلا المصدرين */
-    el.textContent='السعر غير متاح';
-    badge.classList.add('spot-loading');
+        try{ autoCalcDubai(); }catch(e){}
+    }finally{ _spotBusy=false; }
 }
+/* عند العودة للتطبيق: تحديث فوري (المؤقّت يتباطأ في الخلفية) */
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&Date.now()-_spotAt>5000)fetchSpotPrice(); });
+window.addEventListener('online',()=>fetchSpotPrice());
 
 
 /* ═══ إكمال تلقائي مخصّص للأسماء — بديل datalist لا يعيق كتابة اسم جديد على الهاتف ═══ */
@@ -5538,6 +5595,10 @@ window.showG24Audit=function(){
             <strong style="font-family:Tajawal,sans-serif;color:var(--g600)">🔍 تدقيق مخزون 24 — ${r.rows.length} حركة</strong>
             <button onclick="document.getElementById('g24AuditModal').remove()" style="border:none;background:rgba(239,68,68,.12);color:#ef4444;border-radius:8px;width:34px;height:34px;font-weight:900;cursor:pointer">✕</button>
         </div>
+        <div style="flex:0 0 auto;display:flex;justify-content:center;padding:.55rem;background:var(--card);border-bottom:1px solid var(--border)">
+            <button onclick="_g24FixFromAudit()" title="إدخال تصحيحي: يدخل/يخرج من مخزون 24 دون المساس بأي زبون أو دين"
+                style="border:1.5px dashed #d97706;border-radius:9px;background:rgba(217,119,6,.07);color:#d97706;padding:.5rem 1.1rem;font-size:.82rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🩹 تصحيح المخزون</button>
+        </div>
         <div style="flex:0 0 auto;background:linear-gradient(135deg,#1f2937,#111827);color:#fbbf24;text-align:center;padding:.6rem;font-family:monospace;font-weight:900;font-size:1.1rem">الرصيد النهائي: ${fmt(r.final,2)} غ</div>
         <div style="flex:0 0 auto;display:flex;justify-content:space-between;padding:.4rem .7rem;background:var(--card2);font-size:.66rem;color:var(--t3);font-weight:800">
             <span style="flex:1">العملية</span><span style="min-width:60px;text-align:center">الحركة</span><span style="min-width:72px;text-align:left">الرصيد</span>
@@ -5547,6 +5608,13 @@ window.showG24Audit=function(){
 };
 
 
+/* تصحيح مخزون 24 من نافذة التدقيق، ثم إعادة فتحها بالرصيد الجديد */
+window._g24FixFromAudit=function(){
+    try{ invType='24'; }catch(e){}
+    const before=(typeof g24Audit==='function')?(g24Audit().rows||[]).length:0;
+    if(typeof invFixAdd==='function')invFixAdd();
+    setTimeout(()=>{ const after=(typeof g24Audit==='function')?(g24Audit().rows||[]).length:0; if(after!==before&&document.getElementById('g24AuditModal'))showG24Audit(); },400);
+};
 /* عرض داخلي موحّد — بديل كل التنزيلات */
 window._openInternalView=function(html,title){
     let m=document.getElementById('internalViewModal'); if(m)m.remove();

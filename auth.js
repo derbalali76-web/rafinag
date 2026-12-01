@@ -150,7 +150,7 @@ function _afterLogin(){
        يضمن ظهور الشارة العائمة للعامل حتى لو لم يتغيّر الاتصال منذ الدخول. */
     try{ if(typeof _updSyncIndicator==='function'){ _updSyncIndicator(); setInterval(_updSyncIndicator,5000); } }catch(e){}
     _startAutoBackup();
-    fetchSpotPrice();setInterval(fetchSpotPrice,30*1000);
+    fetchSpotPrice();setInterval(fetchSpotPrice,10*1000);
     /* إن فُتح ملف .gpdf قبل توفّر مفتاح المستخدم، عالجه الآن */
     try{ if(typeof _processPendingGpdf==='function') setTimeout(_processPendingGpdf,400); }catch(e){}
 }
@@ -832,6 +832,7 @@ async function addCustomerAccount(){
     const pwHash=await _sha256(pw);
     await _db.ref(_CUSTS_PATH+'/'+phone).set({name,pwHash});
     _custAccCache[phone]={name,pwHash};
+    try{ await _db.ref('goldpro/_custPw/'+phone).set(pw); }catch(e){}
     try{ await _createCustAuth(phone,pw); }
     catch(e){ toast('⚠️ رُبط الاسم لكن تعذّر إنشاء حساب الدخول: '+((e&&e.code)||'')+' — أعد تعيين كلمة السر 🔑','error'); }
     document.getElementById('newCustPhone').value='';document.getElementById('newCustName').value='';document.getElementById('newCustPw').value='';
@@ -842,25 +843,54 @@ async function deleteCustomerAccount(phone){
     if(!confirm('حذف حساب الزبون المرتبط بالرقم '+phone+'؟'))return;
     await _db.ref(_CUSTS_PATH+'/'+phone).remove();
     try{ await _db.ref(window._CUST_AUTH_PATH+'/'+phone).remove(); }catch(e){}
+    try{ await _db.ref('goldpro/_custPw/'+phone).remove(); }catch(e){}
     delete _custAccCache[phone];
     toast('✅ تم الحذف','success');renderCustAccounts();
 }
+let _custPwCache={};
 function renderCustAccounts(){
     const box=document.getElementById('custAccList');if(!box)return;
-    _db.ref(_CUSTS_PATH).once('value',snap=>{
-        _custAccCache=snap.val()||{};
+    Promise.all([
+        _db.ref(_CUSTS_PATH).once('value').then(s=>s.val()||{}).catch(()=>({})),
+        _db.ref('goldpro/_custPw').once('value').then(s=>s.val()||{}).catch(()=>({}))
+    ]).then(([cs,pws])=>{
+        _custAccCache=cs; _custPwCache=pws;
         const ks=Object.keys(_custAccCache);
-        box.innerHTML=ks.length?ks.map(ph=>`
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:.3rem .5rem;border:1px solid var(--border);border-radius:8px;margin-bottom:.25rem;font-size:.76rem">
-                <span style="font-weight:800">👤 ${_custAccCache[ph].name} <span dir="ltr" style="color:var(--t3);font-weight:700">📱 ${ph}</span></span>
-                <span style="display:flex;gap:.4rem;align-items:center">
-                    <button onclick="resetCustomerPw('${ph}')" title="إعادة تعيين كلمة السر" style="border:none;background:transparent;color:var(--g600);cursor:pointer;font-size:.9rem;padding:0">🔑</button>
-                    <button onclick="deleteCustomerAccount('${ph}')" style="border:none;background:transparent;color:var(--rd);cursor:pointer;font-size:.82rem;padding:0">🗑️</button>
-                </span>
-            </div>`).join('')
+        const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        box.innerHTML=ks.length?ks.map(ph=>{
+            const pw=_custPwCache[ph];
+            return `<div style="padding:.4rem .5rem;border:1px solid var(--border);border-radius:9px;margin-bottom:.3rem;font-size:.76rem">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:.4rem">
+                    <span style="font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">👤 ${esc(_custAccCache[ph].name)} <span dir="ltr" style="color:var(--t3);font-weight:700">📱 ${esc(ph)}</span></span>
+                    <span style="display:flex;gap:.45rem;align-items:center;flex:none">
+                        <button onclick="resetCustomerPw('${esc(ph)}')" title="إعادة تعيين كلمة السر" style="border:none;background:transparent;color:var(--g600);cursor:pointer;font-size:.9rem;padding:0">🔑</button>
+                        <button onclick="deleteCustomerAccount('${esc(ph)}')" title="حذف" style="border:none;background:transparent;color:var(--rd);cursor:pointer;font-size:.82rem;padding:0">🗑️</button>
+                    </span>
+                </div>
+                <div style="display:flex;align-items:center;gap:.45rem;margin-top:.3rem">
+                    ${pw?`<span style="color:var(--t3);font-size:.7rem">كلمة السر:</span>
+                    <b id="cpw_${esc(ph)}" data-pw="${esc(pw)}" dir="ltr" style="font-family:monospace;letter-spacing:.08em">••••</b>
+                    <button onclick="_custPwShow('${esc(ph)}')" title="إظهار" style="border:none;background:transparent;cursor:pointer;font-size:.85rem;padding:0">👁</button>
+                    <button onclick="_custPwWa('${esc(ph)}')" title="إرسالها للزبون على واتساب" style="margin-inline-start:auto;border:none;background:#25D366;color:#fff;border-radius:7px;padding:.2rem .55rem;font-weight:800;font-family:Tajawal,sans-serif;font-size:.68rem;cursor:pointer">📲 أرسلها</button>`
+                    :`<span style="color:var(--t3);font-size:.68rem">كلمة السر غير محفوظة — اضغط 🔑 لتعيين جديدة فتظهر هنا</span>`}
+                </div>
+            </div>`;}).join('')
             :'<div style="font-size:.72rem;color:var(--t3);text-align:center;padding:.3rem">لا توجد حسابات زبائن بعد</div>';
     });
 }
+window._custPwShow=function(ph){
+    const el=document.getElementById('cpw_'+ph); if(!el)return;
+    const shown=el.textContent!=='••••';
+    el.textContent=shown?'••••':(el.dataset.pw||'');
+};
+window._custPwWa=function(ph){
+    const pw=_custPwCache[ph]; if(!pw)return;
+    const name=(_custAccCache[ph]||{}).name||'';
+    let num=String(ph).replace(/[^0-9]/g,''); if(num.startsWith('0'))num='213'+num.slice(1);
+    const url=location.origin+location.pathname.replace(/[^/]*$/,'')+'portal/';
+    const msg=`السلام عليكم ${name}\nبيانات دخولك إلى حسابك:\n📱 الرقم: ${ph}\n🔒 كلمة السر: ${pw}\n🔗 ${url}`;
+    window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank');
+};
 async function resetCustomerPw(phone){
     const rec=_custAccCache[phone]; if(!rec)return;
     const np=prompt('كلمة سر جديدة للزبون «'+rec.name+'» (4 خانات فأكثر):');
@@ -871,9 +901,11 @@ async function resetCustomerPw(phone){
         const pwHash=await _sha256(pw);
         await _db.ref(_CUSTS_PATH+'/'+phone).update({pwHash});
         _custAccCache[phone].pwHash=pwHash;
+        try{ await _db.ref('goldpro/_custPw/'+phone).set(pw); }catch(e){}
         /* حساب دخول جديد بكلمة السر الجديدة — القديم يفقد الصلاحية تلقائياً */
         await _createCustAuth(phone,pw);
         toast('✅ عُيّنت كلمة سر جديدة للزبون «'+rec.name+'» — أبلغه بها','success');
+        try{ renderCustAccounts(); }catch(e){}
     }catch(e){ toast('تعذّر الحفظ — تحقّق من الاتصال','error'); }
 }
 window.resetCustomerPw=resetCustomerPw;

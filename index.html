@@ -75,7 +75,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=456">
+    <link rel="stylesheet" href="style.css?v=459">
     <script>
     /* منع وميض نافذة الدخول: إن كانت الجلسة محفوظة، نخفيها قبل أول رسم */
     (function(){try{
@@ -209,16 +209,12 @@
                 </div>
             </div>
             <div class="bgrid">
-                <div class="bcard bcard-din" style="position:relative">
+                <div class="bcard bcard-din clickable" style="position:relative" onclick="openCashAudit()">
                     <div class="bcard-accent" style="background:var(--bl)"></div>
                     <div class="ci" style="color:var(--bl)"><i class="fas fa-wallet"></i></div>
                     <span class="cl">صوارد</span>
                     <span class="cv" id="dinarBal">0<small> DZD</small></span>
-                    <button id="liqEditBtn" onclick="openLiqEdit()" title="تعديل رصيد السيولة (مرة واحدة فقط)"
-                        style="position:absolute;top:.35rem;left:.35rem;width:22px;height:22px;border-radius:6px;
-                        border:1px solid var(--bl);background:rgba(59,130,246,.12);color:var(--bl);
-                        font-size:.6rem;cursor:pointer;display:flex;align-items:center;justify-content:center;
-                        transition:all .2s" title="ضبط الرصيد الأولي">✏️</button>
+                    <span class="hint">👆 التدقيق</span>
                 </div>
                 <div class="bcard bcard-g730 clickable" onclick="openInventory('730')">
                     <div class="bcard-accent" style="background:var(--g400)"></div>
@@ -227,12 +223,12 @@
                     <span class="cv" id="g730Bal">0<small> g</small></span>
                     <span class="hint">👆 المخزون</span>
                 </div>
-                <div class="bcard bcard-g24 clickable" onclick="openInventory('24')">
+                <div class="bcard bcard-g24 clickable" onclick="showG24Audit()">
                     <div class="bcard-accent" style="background:var(--pu)"></div>
                     <div class="ci" style="color:var(--pu)"><i class="fas fa-gem"></i></div>
                     <span class="cl">باقي لانقو</span>
                     <span class="cv" id="g24Bal">0<small> g</small></span>
-                    <span class="hint">👆 المخزون</span>
+                    <span class="hint">👆 التدقيق</span>
                 </div>
                 <div class="bcard bcard-dol">
                     <div class="bcard-accent" style="background:var(--gr)"></div>
@@ -1196,139 +1192,157 @@
 </div></div>
 
 <!-- إعدادات -->
-<div class="modal-overlay" id="settingsModal"><div class="modal">
+<div class="modal-overlay" id="settingsModal"><div class="modal st-modal">
     <div class="modal-handle"></div>
-    <h3>⚙️ الإعدادات</h3>
-    <button onclick="forceFullSync()" style="width:100%;margin-bottom:.8rem;border:1.5px solid #7c3aed;background:rgba(124,58,237,.08);color:#7c3aed;border-radius:10px;padding:.6rem;font-weight:900;font-family:Tajawal,sans-serif;font-size:.85rem;cursor:pointer">🔄 تحديث البيانات — جلب كل الحركات من السحابة</button>
-    <button id="liqSettingsBtn" onclick="closeModal('settingsModal');openLiqEdit()"
-        style="width:100%;padding:.7rem;border-radius:10px;border:1.5px solid var(--g400);background:rgba(212,175,55,.1);color:var(--g400);font-weight:900;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.9rem;margin-bottom:.8rem">
-        🏦 الأرصدة الافتتاحية
-    </button>
-    <button onclick="openCashAudit()" style="width:100%;margin-bottom:.6rem;border:1.5px solid #0ea5e9;background:rgba(14,165,233,.07);color:#0ea5e9;border-radius:10px;padding:.55rem;font-weight:800;font-family:Tajawal,sans-serif;font-size:.8rem;cursor:pointer">🧮 تدقيق السيولة — كل عملية أثّرت في النقد</button>
-    <button onclick="showG24Audit()" style="width:100%;margin-bottom:.6rem;border:1.5px solid #16a34a;background:rgba(22,163,74,.07);color:#16a34a;border-radius:10px;padding:.55rem;font-weight:800;font-family:Tajawal,sans-serif;font-size:.8rem;cursor:pointer">🔍 تدقيق مخزون 24 — كل حركة أثّرت في الذهب 24</button>
-    <div class="setting-row">
-        <label><i class="fas fa-crown" style="color:var(--g400)"></i> سعر الذهب (دج/غ)</label>
-        <input type="number" inputmode="decimal" id="settingGoldPrice" step="any" min="1">
-    </div>
-    <div class="setting-row">
-        <label><i class="fas fa-dollar-sign" style="color:var(--gr)"></i> سعر الدولار (دج/$)</label>
-        <input type="number" inputmode="decimal" id="settingDollarRate" step="any" min="1">
-    </div>
-    <div id="tbTrashBlock" style="border:1.5px solid rgba(124,58,237,.35);background:rgba(124,58,237,.05);border-radius:12px;padding:.6rem .7rem;margin-bottom:.8rem">
-      <div onclick="tbTrashToggle()" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:900;font-size:.84rem;color:#7c3aed">
-        <span>🗑️ سلة محذوفات الترباح <small id="tbTrashCount" style="font-weight:700;color:var(--t3)"></small></span><span id="tbTrashArrow">▾</span>
+    <div class="st-head"><h3>⚙️ الإعدادات</h3><button class="st-x" onclick="closeModal('settingsModal')">✕</button></div>
+    <div class="st-body">
+    <div class="st-sec open" id="stPrices">
+      <div class="st-sh" onclick="stToggle(this)"><div class="st-ic" style="background:#fef3c7">💰</div><div class="st-tt"><b>الأسعار</b><small>الذهب · الدولار · الشحن</small></div><span class="st-ch">▾</span></div>
+      <div class="st-sb">
+        <div class="st-row"><label>👑 سعر الذهب (دج/غ)</label><input type="number" inputmode="decimal" id="settingGoldPrice" step="any" min="1"></div>
+        <div class="st-row"><label>💲 سعر الدولار (دج/$)</label><input type="number" inputmode="decimal" id="settingDollarRate" step="any" min="1"></div>
+        <div class="st-row"><label>🚢 سعر الشحن ($/غ)</label><input type="text" inputmode="decimal" dir="ltr" id="setShipRate" placeholder="3,4"
+            oninput="try{localStorage.setItem('gp12_shiprate',this.value.trim())}catch(e){};try{renderArchive()}catch(e){}"></div>
+        <script>try{document.getElementById('setShipRate').value=localStorage.getItem('gp12_shiprate')||''}catch(e){}</script>
       </div>
-      <div id="tbTrashList" style="display:none;margin-top:.5rem;max-height:40vh;overflow-y:auto;flex-direction:column;gap:.35rem"></div>
     </div>
-    <button onclick="closeModal('settingsModal');doLogout()" style="width:100%;margin:.2rem 0 .8rem;border:1.5px solid var(--rd);background:rgba(239,68,68,.07);color:var(--rd);border-radius:10px;padding:.55rem;font-weight:900;font-family:Tajawal,sans-serif;font-size:.82rem;cursor:pointer">🚪 تسجيل الخروج</button>
-    <div id="tgCfgBlock" style="display:none;border:1.5px solid #229ED9;background:rgba(34,158,217,.06);border-radius:12px;padding:.7rem;margin-bottom:.8rem">
-        <div style="font-weight:900;color:#229ED9;font-size:.85rem;margin-bottom:.15rem">✈️ نسخة تلقائية إلى تيليجرام</div>
-        <div style="font-size:.68rem;color:var(--t3);margin-bottom:.55rem">تُرسَل نسخة كاملة من بياناتك كل ساعتين إلى محادثة البوت الخاصة بك (ما دام التطبيق مفتوحاً وفيه إنترنت).</div>
-        <label style="font-size:.72rem;color:var(--t2);display:block;margin-bottom:.2rem">رمز البوت (Bot Token)</label>
-        <input id="tgToken" type="text" placeholder="123456789:AAH..." autocomplete="off"
-            style="width:100%;box-sizing:border-box;padding:.5rem;border:1.5px solid var(--border);border-radius:8px;background:var(--card);color:var(--t);font-family:monospace;font-size:.76rem;margin-bottom:.5rem">
-        <label style="font-size:.72rem;color:var(--t2);display:block;margin-bottom:.2rem">رقم المحادثة (Chat ID)</label>
-        <div style="display:flex;gap:.4rem;margin-bottom:.55rem">
-            <input id="tgChat" type="text" placeholder="اضغط اكتشاف" autocomplete="off"
-                style="flex:1;min-width:0;box-sizing:border-box;padding:.5rem;border:1.5px solid var(--border);border-radius:8px;background:var(--card);color:var(--t);font-family:monospace;font-size:.76rem">
-            <button onclick="tgDetect()" style="border:none;background:#229ED9;color:#fff;border-radius:8px;padding:0 .8rem;font-weight:800;font-family:Tajawal,sans-serif;font-size:.76rem;cursor:pointer;white-space:nowrap">🔍 اكتشاف</button>
+    <div class="st-sec" id="adminPanel">
+      <div class="st-sh" onclick="stToggle(this)"><div class="st-ic" style="background:#d1fae5">👥</div><div class="st-tt"><b>حسابات الزبائن <span class="st-tag">البوابة</span></b><small>إضافة زبون · كلمة السر · الحذف</small></div><span class="st-ch">▾</span></div>
+      <div class="st-sb">
+        <div id="custAccList" style="margin-bottom:.5rem"></div>
+        <input type="tel" id="newCustPhone" placeholder="📱 رقم هاتف الزبون" dir="ltr" inputmode="numeric" style="width:100%;box-sizing:border-box;padding:.5rem .7rem;border-radius:9px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.82rem;margin-bottom:.35rem;text-align:center">
+        <input type="text" id="newCustName" placeholder="👤 اسم الزبون (كما في الديون)" style="width:100%;box-sizing:border-box;padding:.5rem .7rem;border-radius:9px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.82rem;margin-bottom:.35rem;text-align:center">
+        <input type="text" id="newCustPw" placeholder="🔒 كلمة سر الزبون (تختارها أنت)" dir="ltr" style="width:100%;box-sizing:border-box;padding:.5rem .7rem;border-radius:9px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.82rem;margin-bottom:.35rem;text-align:center" onkeydown="if(event.key==='Enter')addCustomerAccount()">
+        <button class="st-btn st-solid" style="--c:#10b981" onclick="addCustomerAccount()">➕ ربط زبون برقم هاتف</button>
+      </div>
+    </div>
+    <div class="st-sec" id="stData">
+      <div class="st-sh" onclick="stToggle(this)"><div class="st-ic" style="background:#ede9fe">💾</div><div class="st-tt"><b>البيانات والنسخ الاحتياطي</b><small>تحديث البيانات · تصدير · استيراد · تلغرام</small></div><span class="st-ch">▾</span></div>
+      <div class="st-sb">
+        <button class="st-item" onclick="forceFullSync()">🔄 تحديث البيانات من السحابة <span>تحميل كامل</span></button>
+        <button class="st-item" onclick="exportData()">📥 تحميل نسخة احتياطية (ملف)</button>
+        <button class="st-item" onclick="document.getElementById('importFile').click()">📤 استيراد نسخة احتياطية</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+        <div id="tgCfgBlock" style="display:none;border:1.5px solid #229ED9;background:rgba(34,158,217,.06);border-radius:12px;padding:.7rem;margin-top:.6rem">
+            <div style="font-weight:900;color:#229ED9;font-size:.85rem;margin-bottom:.15rem">✈️ نسخة تلقائية إلى تيليجرام</div>
+            <div style="font-size:.68rem;color:var(--t3);margin-bottom:.55rem">تُرسَل نسخة كاملة من بياناتك كل ساعتين إلى محادثة البوت (ما دام التطبيق مفتوحاً وفيه إنترنت).</div>
+            <label style="font-size:.72rem;color:var(--t2);display:block;margin-bottom:.2rem">رمز البوت (Bot Token)</label>
+            <input id="tgToken" type="text" placeholder="123456789:AAH..." autocomplete="off"
+                style="width:100%;box-sizing:border-box;padding:.5rem;border:1.5px solid var(--border);border-radius:8px;background:var(--card);color:var(--t);font-family:monospace;font-size:.76rem;margin-bottom:.5rem">
+            <label style="font-size:.72rem;color:var(--t2);display:block;margin-bottom:.2rem">رقم المحادثة (Chat ID)</label>
+            <div style="display:flex;gap:.4rem;margin-bottom:.55rem">
+                <input id="tgChat" type="text" placeholder="اضغط اكتشاف" autocomplete="off"
+                    style="flex:1;min-width:0;box-sizing:border-box;padding:.5rem;border:1.5px solid var(--border);border-radius:8px;background:var(--card);color:var(--t);font-family:monospace;font-size:.76rem">
+                <button onclick="tgDetect()" style="border:none;background:#229ED9;color:#fff;border-radius:8px;padding:0 .8rem;font-weight:800;font-family:Tajawal,sans-serif;font-size:.76rem;cursor:pointer;white-space:nowrap">🔍 اكتشاف</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--t2);cursor:pointer;margin-bottom:.55rem">
+                <input id="tgOn" type="checkbox" style="width:18px;height:18px;accent-color:#229ED9"> تفعيل الإرسال التلقائي كل ساعتين
+            </label>
+            <div style="display:flex;gap:.4rem">
+                <button onclick="tgSaveCfg()" style="flex:1;border:none;background:#229ED9;color:#fff;border-radius:8px;padding:.5rem;font-weight:800;font-family:Tajawal,sans-serif;font-size:.78rem;cursor:pointer">💾 حفظ الإعداد</button>
+                <button onclick="tgSendNow()" style="flex:1;border:1.5px solid #229ED9;background:transparent;color:#229ED9;border-radius:8px;padding:.5rem;font-weight:800;font-family:Tajawal,sans-serif;font-size:.78rem;cursor:pointer">📤 إرسال الآن</button>
+            </div>
+            <div id="tgStatus" style="font-size:.7rem;color:var(--t3);margin-top:.5rem;text-align:center"></div>
         </div>
-        <label style="display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--t2);cursor:pointer;margin-bottom:.55rem">
-            <input id="tgOn" type="checkbox" style="width:18px;height:18px;accent-color:#229ED9"> تفعيل الإرسال التلقائي كل ساعتين
-        </label>
-        <div style="display:flex;gap:.4rem">
-            <button onclick="tgSaveCfg()" style="flex:1;border:none;background:#229ED9;color:#fff;border-radius:8px;padding:.5rem;font-weight:800;font-family:Tajawal,sans-serif;font-size:.78rem;cursor:pointer">💾 حفظ الإعداد</button>
-            <button onclick="tgSendNow()" style="flex:1;border:1.5px solid #229ED9;background:transparent;color:#229ED9;border-radius:8px;padding:.5rem;font-weight:800;font-family:Tajawal,sans-serif;font-size:.78rem;cursor:pointer">📤 إرسال الآن</button>
+      </div>
+    </div>
+    <div class="st-sec" id="stAudit">
+      <div class="st-sh" onclick="stToggle(this)"><div class="st-ic" style="background:#e0f2fe">🧮</div><div class="st-tt"><b>المراجعة والجرد</b><small>الأرصدة الافتتاحية · تدقيق السيولة · تدقيق 24</small></div><span class="st-ch">▾</span></div>
+      <div class="st-sb">
+        <button class="st-item" id="liqSettingsBtn" onclick="closeModal('settingsModal');openLiqEdit()">🏦 الأرصدة الافتتاحية</button>
+        <button class="st-item" onclick="openCashAudit()">🧮 تدقيق السيولة <span>كل عملية أثّرت في النقد</span></button>
+        <button class="st-item" onclick="showG24Audit()">🔍 تدقيق مخزون 24 <span>كل حركة في الذهب 24</span></button>
+      </div>
+    </div>
+    <div class="st-sec" id="stBins">
+      <div class="st-sh" onclick="stToggle(this)"><div class="st-ic" style="background:#f1f5f9">🗑️</div><div class="st-tt"><b>السلال</b><small>المحذوفات · محذوفات الترباح</small></div><span class="st-ch">▾</span></div>
+      <div class="st-sb">
+        <button class="st-item" onclick="openTrash()">🗑️ سلة المحذوفات</button>
+        <div id="tbTrashBlock" style="padding:.55rem 0 .1rem">
+          <div onclick="tbTrashToggle()" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:800;font-size:.82rem;color:#7c3aed">
+            <span>🧾 محذوفات الترباح <small id="tbTrashCount" style="font-weight:700;color:var(--t3)"></small></span><span id="tbTrashArrow">▾</span>
+          </div>
+          <div id="tbTrashList" style="display:none;margin-top:.5rem;max-height:40vh;overflow-y:auto;flex-direction:column;gap:.35rem"></div>
         </div>
-        <div id="tgStatus" style="font-size:.7rem;color:var(--t3);margin-top:.5rem;text-align:center"></div>
+      </div>
     </div>
-    <div class="mactions">
-        <button class="bgy" onclick="closeModal('settingsModal')">إلغاء</button>
-        <button class="bg" onclick="saveSettings()">💾 حفظ</button>
+    <div class="st-sec" id="stSec">
+      <div class="st-sh" onclick="stToggle(this)"><div class="st-ic" style="background:#fee2e2">🔐</div><div class="st-tt"><b>الحساب والأمان</b><small>تغيير كلمة المرور · المستخدمون · تسجيل الخروج</small></div><span class="st-ch">▾</span></div>
+      <div class="st-sb">
+        <div style="font-size:.74rem;font-weight:800;color:var(--t2);margin:.2rem 0 .4rem">🔑 تغيير كلمة المرور</div>
+        <input type="password" id="pwOld" placeholder="كلمة المرور الحالية" style="width:100%;box-sizing:border-box;padding:.5rem .7rem;border-radius:9px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.82rem;margin-bottom:.35rem;text-align:center;letter-spacing:.1em">
+        <input type="password" id="pwNew1" placeholder="كلمة المرور الجديدة" style="width:100%;box-sizing:border-box;padding:.5rem .7rem;border-radius:9px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.82rem;margin-bottom:.35rem;text-align:center;letter-spacing:.1em">
+        <input type="password" id="pwNew2" placeholder="تأكيد كلمة المرور الجديدة" style="width:100%;box-sizing:border-box;padding:.5rem .7rem;border-radius:9px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.82rem;margin-bottom:.35rem;text-align:center;letter-spacing:.1em" onkeydown="if(event.key==='Enter')changePw()">
+        <button class="st-btn st-solid" style="--c:var(--g400);color:#1a0a00" onclick="changePw()">🔑 تغيير كلمة المرور</button>
+        <div id="adminUsersBox" style="display:none;margin-top:.7rem">
+            <div style="font-size:.74rem;font-weight:800;color:var(--t2);margin-bottom:.35rem">👥 المستخدمون <small style="color:var(--t3);font-weight:700">(إنشاء حسابات جديدة مقفل)</small></div>
+            <div id="usersList"></div>
+        </div>
+        <button class="st-btn" style="--c:var(--rd);margin-top:.7rem" onclick="closeModal('settingsModal');doLogout()">🚪 تسجيل الخروج</button>
+      </div>
     </div>
-    <hr style="border:none;border-top:1px solid var(--brd);margin:1rem 0">
-    <div style="display:flex;gap:.5rem;margin-bottom:.6rem">
-    <label style="font-size:.7rem;font-weight:800;color:var(--t2)">🚢 سعر الشحن ($/غ) — لحساب سعر غرام دبي في الأرشيف</label>
-    <input type="text" inputmode="decimal" dir="ltr" id="setShipRate" placeholder="مثال: 3,4"
-        style="width:100%;box-sizing:border-box;margin:.25rem 0 .6rem"
-        oninput="try{localStorage.setItem('gp12_shiprate',this.value.trim())}catch(e){};try{renderArchive()}catch(e){}">
-    <script>try{document.getElementById('setShipRate').value=localStorage.getItem('gp12_shiprate')||''}catch(e){}</script>
-        <button onclick="openTrash()" style="flex:1;padding:.6rem;border-radius:8px;border:1.5px solid #94a3b8;background:transparent;color:#64748b;font-weight:800;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.8rem">
-            🗑️ سلة المحذوفات
-        </button>
-        <button onclick="exportData()" style="flex:1;padding:.6rem;border-radius:8px;border:1.5px solid var(--gr);background:transparent;color:var(--gr);font-weight:800;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.8rem">
-            📥 تحميل النسخة الاحتياطية
-        </button>
-        <button onclick="document.getElementById('importFile').click()" style="flex:1;padding:.6rem;border-radius:8px;border:1.5px solid var(--bl);background:transparent;color:var(--bl);font-weight:800;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.8rem">
-            📤 استيراد نسخة احتياطية
-        </button>
-    </div>
-    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
-    <button onclick="document.getElementById('gpdfFile').click()" style="width:100%;padding:.6rem;margin-bottom:.6rem;border-radius:8px;border:1.5px solid #7c3aed;background:transparent;color:#7c3aed;font-weight:800;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.8rem">
-        🔓 فتح فاتورة مقفلة (gpdf)
-    </button>
-    <input type="file" id="gpdfFile" accept=".gpdf,application/octet-stream,application/json" style="display:none" onchange="openLockedPdf(event)">
-    <div style="margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--border)">
-        <label style="display:block;font-size:.72rem;color:var(--t2);margin-bottom:.3rem">🔑 مفتاح Google Vision (للتصوير) — يُحفظ بجهازك فقط</label>
+    <div class="st-sec" id="stAdv">
+      <div class="st-sh" onclick="stToggle(this)"><div class="st-ic" style="background:#f3f4f6">🛠️</div><div class="st-tt"><b>متقدّم</b><small>مفتاح Google Vision · فتح فاتورة مقفلة</small></div><span class="st-ch">▾</span></div>
+      <div class="st-sb">
+        <label style="display:block;font-size:.74rem;color:var(--t2);margin:.2rem 0 .3rem;font-weight:700">🔑 مفتاح Google Vision (للتصوير) — يُحفظ بجهازك فقط</label>
         <input type="text" id="visionKeyInput" placeholder="AIza..." autocomplete="off"
             style="width:100%;box-sizing:border-box;padding:.55rem;border:1.5px solid var(--border);border-radius:8px;font-family:monospace;font-size:.78rem;background:var(--card);color:var(--t)">
-        <button onclick="saveVisionKey()" style="width:100%;margin-top:.4rem;padding:.5rem;border-radius:8px;border:none;background:#0ea5e9;color:#fff;font-weight:800;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.78rem">حفظ المفتاح</button>
+        <button class="st-btn st-solid" style="--c:#0ea5e9;margin-top:.4rem" onclick="saveVisionKey()">حفظ المفتاح</button>
+        <button class="st-item" style="margin-top:.4rem" onclick="document.getElementById('gpdfFile').click()">🔓 فتح فاتورة مقفلة (gpdf)</button>
+        <input type="file" id="gpdfFile" accept=".gpdf,application/octet-stream,application/json" style="display:none" onchange="openLockedPdf(event)">
+      </div>
     </div>
-    <button onclick="resetAllData()" style="width:100%;padding:.6rem;border-radius:8px;border:1.5px solid var(--rd);background:transparent;color:var(--rd);font-weight:800;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.8rem">
-        🗑️ مسح جميع البيانات (إعادة ضبط المصنع)
-    </button>
-    <hr style="border:none;border-top:1px solid var(--brd);margin:.8rem 0">
-    <!-- تغيير كلمة المرور -->
-    <p style="font-size:.72rem;font-weight:800;color:var(--t2);margin:0 0 .4rem;text-align:right">🔒 تغيير كلمة المرور</p>
-    <input type="password" id="pwOld" placeholder="كلمة المرور الحالية"
-        style="width:100%;padding:.5rem .7rem;border-radius:8px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.8rem;margin-bottom:.3rem;text-align:center;letter-spacing:.1em">
-    <input type="password" id="pwNew1" placeholder="كلمة المرور الجديدة"
-        style="width:100%;padding:.5rem .7rem;border-radius:8px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.8rem;margin-bottom:.3rem;text-align:center;letter-spacing:.1em">
-    <input type="password" id="pwNew2" placeholder="تأكيد كلمة المرور الجديدة"
-        style="width:100%;padding:.5rem .7rem;border-radius:8px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.8rem;margin-bottom:.4rem;text-align:center;letter-spacing:.1em"
-        onkeydown="if(event.key==='Enter')changePw()">
-    <button onclick="changePw()" style="width:100%;padding:.5rem;border-radius:8px;border:none;background:var(--g400);color:#1a0a00;font-weight:900;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.8rem;margin-bottom:.6rem">
-        🔑 تغيير كلمة المرور
-    </button>
-    <!-- إدارة المستخدمين (أدمن فقط) -->
-    <div id="adminPanel" style="display:none">
-        <hr style="border:none;border-top:1px solid var(--brd);margin:.6rem 0">
-        <p style="font-size:.72rem;font-weight:800;color:var(--t2);margin:0 0 .4rem;text-align:right">👥 إدارة المستخدمين</p>
-        <div id="usersList" style="margin-bottom:.4rem"></div>
-        <input type="text" id="newUserName" placeholder="👤 اسم مستخدم جديد (لاتيني)" dir="ltr"
-            style="width:100%;padding:.45rem .7rem;border-radius:8px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.8rem;margin-bottom:.3rem;text-align:center">
-        <input type="password" id="newUserPw" placeholder="🔒 كلمة مرور المستخدم الجديد"
-            style="width:100%;padding:.45rem .7rem;border-radius:8px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.8rem;margin-bottom:.4rem;text-align:center;letter-spacing:.1em"
-            onkeydown="if(event.key==='Enter')addUser()">
-        <button onclick="addUser()" style="width:100%;padding:.5rem;border-radius:8px;border:1.5px solid var(--gr);background:transparent;color:var(--gr);font-weight:900;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.8rem">
-            ➕ إضافة مستخدم
-        </button>
-        <hr style="border:none;border-top:1px solid var(--brd);margin:.6rem 0">
-        <p style="font-size:.72rem;font-weight:800;color:var(--t2);margin:0 0 .4rem;text-align:right">📱 حسابات الزبائن (دخول برقم الهاتف)</p>
-        <div id="custAccList" style="margin-bottom:.4rem"></div>
-        <input type="tel" id="newCustPhone" placeholder="📱 رقم هاتف الزبون" dir="ltr" inputmode="numeric"
-            style="width:100%;padding:.45rem .7rem;border-radius:8px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.8rem;margin-bottom:.3rem;text-align:center">
-        <input type="text" id="newCustName" placeholder="👤 اسم الزبون (كما في الديون)"
-            style="width:100%;padding:.45rem .7rem;border-radius:8px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.8rem;margin-bottom:.3rem;text-align:center">
-        <input type="text" id="newCustPw" placeholder="🔒 كلمة سر الزبون (تختارها أنت)" dir="ltr"
-            style="width:100%;padding:.45rem .7rem;border-radius:8px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,sans-serif;font-size:.8rem;margin-bottom:.4rem;text-align:center"
-            onkeydown="if(event.key==='Enter')addCustomerAccount()">
-        <button onclick="addCustomerAccount()" style="width:100%;padding:.5rem;border-radius:8px;border:1.5px solid #10b981;background:transparent;color:#10b981;font-weight:900;cursor:pointer;font-family:Tajawal,sans-serif;font-size:.8rem">
-            ➕ ربط زبون برقم هاتف
-        </button>
+    <div class="st-sec st-danger" id="stDanger">
+      <div class="st-sh" onclick="stToggle(this)"><div class="st-ic" style="background:#fee2e2">⚠️</div><div class="st-tt"><b>منطقة الخطر</b><small>مسح كل البيانات نهائياً</small></div><span class="st-ch">▾</span></div>
+      <div class="st-sb">
+        <div style="font-size:.7rem;color:var(--t3);margin:.2rem 0 .5rem">يمسح كل البيانات من هذا الجهاز ومن السحابة نهائياً. لا رجعة.</div>
+        <button class="st-btn" style="--c:var(--rd)" onclick="resetAllData()">🗑️ مسح جميع البيانات (إعادة ضبط المصنع)</button>
+      </div>
     </div>
+    </div>
+    <div class="st-foot"><button class="st-cancel" onclick="closeModal('settingsModal')">إلغاء</button><button class="st-save" onclick="saveSettings()">💾 حفظ الأسعار</button></div>
 </div></div>
+<style>
+.st-modal{display:flex;flex-direction:column;max-height:92vh;padding-bottom:0!important;background:var(--bg)!important}
+.st-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 .6rem}
+.st-head h3{margin:0}
+.st-x{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--t2);font-size:.95rem;cursor:pointer}
+.st-body{flex:1;overflow-y:auto;padding-bottom:.4rem}
+.st-sec{background:var(--card);border:1px solid var(--border);border-radius:14px;margin-bottom:.55rem;overflow:hidden}
+.st-sh{display:flex;align-items:center;gap:.65rem;padding:.7rem .75rem;cursor:pointer;user-select:none}
+.st-ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.05rem;flex:none}
+.st-tt{flex:1;min-width:0}.st-tt b{display:block;font-size:.88rem;color:var(--t)}
+.st-tt small{display:block;font-size:.66rem;color:var(--t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-ch{color:var(--t3);font-size:.8rem;transition:transform .2s}
+.st-sec.open .st-ch{transform:rotate(180deg)}
+.st-sb{display:none;padding:.15rem .75rem .75rem;border-top:1px solid var(--border)}
+.st-sec.open .st-sb{display:block}
+.st-row{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.5rem 0;border-bottom:1px dashed var(--border)}
+.st-row:last-of-type{border-bottom:none}
+.st-row label{font-size:.8rem;font-weight:700;color:var(--t2)}
+.st-row input{width:48%!important;flex:none;box-sizing:border-box;padding:.5rem .6rem;border:1.5px solid var(--border);border-radius:9px;font-size:.92rem;font-weight:800;text-align:left;direction:ltr;font-family:monospace;background:var(--card2);color:var(--t)}
+.st-item{display:flex;align-items:center;gap:.5rem;width:100%;padding:.62rem .1rem;border:none;border-bottom:1px dashed var(--border);background:none;font-size:.82rem;font-weight:700;color:var(--t);text-align:right;font-family:Tajawal,sans-serif;cursor:pointer}
+.st-item span{margin-inline-start:auto;color:var(--t3);font-size:.68rem;font-weight:600}
+.st-btn{width:100%;padding:.55rem;border-radius:9px;border:1.5px solid var(--c);background:transparent;color:var(--c);font-weight:900;font-family:Tajawal,sans-serif;font-size:.8rem;cursor:pointer}
+.st-btn.st-solid{background:var(--c);color:#fff}
+.st-danger .st-tt b{color:var(--rd)}
+.st-tag{font-size:.58rem;font-weight:800;color:#fff;background:#7c3aed;border-radius:6px;padding:1px 6px;margin-inline-start:4px;vertical-align:middle}
+.st-foot{position:sticky;bottom:0;display:flex;gap:.5rem;padding:.6rem 0 .9rem;background:var(--bg)}
+.st-foot button{padding:.75rem;border-radius:12px;font-weight:900;font-family:Tajawal,sans-serif;font-size:.9rem;cursor:pointer}
+.st-cancel{flex:1;border:1.5px solid var(--border);background:var(--card);color:var(--t2)}
+.st-save{flex:2;border:none;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;box-shadow:0 4px 14px rgba(180,83,9,.3)}
+</style>
 
 
 <!-- ═══ ملفات JS ═══ -->
-<script src="firebase.js?v=456"></script>
-<script src="app.js?v=456"></script>
-<script src="assistant.js?v=456"></script>
-<script src="inventory.js?v=456"></script>
-<script src="invoice.js?v=456"></script>
-<script src="raffinage.js?v=456"></script>
-<script src="workshops.js?v=456"></script>
-<script src="auth.js?v=456"></script>
+<script src="firebase.js?v=459"></script>
+<script src="app.js?v=459"></script>
+<script src="assistant.js?v=459"></script>
+<script src="inventory.js?v=459"></script>
+<script src="invoice.js?v=459"></script>
+<script src="raffinage.js?v=459"></script>
+<script src="workshops.js?v=459"></script>
+<script src="auth.js?v=459"></script>
 
 
 

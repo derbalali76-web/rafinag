@@ -1,4 +1,4 @@
-window.FB_JS_VER='v456';
+window.FB_JS_VER='v459';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -2336,7 +2336,8 @@ async function resetAllData(){
     try{if(_baseRef){_baseRef.off();}_fbListening=false;}catch(e){}
     /* مسح عقد goldpro ابناً-ابناً (القواعد لا تسمح بحذف الأب دفعة واحدة) */
     /* ملاحظة: الحذف على العقد ذات إذن الكتابة نفسها — حذف الأب (admin) مرفوض قواعدياً */
-    const _nodes=['admin/data','_users','_customers','_appcfg','_tokens','_push','_photos'];
+    /* _users لا يُمسح: إنشاء الحسابات مقفل (v455) — مسحها يقفل الدخول على الجميع */
+    const _nodes=['admin/data','_customers','_appcfg','_tokens','_push','_photos'];
     const _fails=[];
     for(const n of _nodes){
         try{ await _db.ref('goldpro/'+n).remove(); }
