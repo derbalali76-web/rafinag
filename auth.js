@@ -897,16 +897,22 @@ async function resetCustomerPw(phone){
     if(np===null)return;                       /* أُلغي */
     const pw=(np||'').trim();
     if(pw.length<4)return toast('كلمة السر قصيرة (4 خانات فأكثر)','error');
+    /* Firebase لا يسمح بتغيير كلمة سر حساب آخر من التطبيق → ننشئ حساب دخول جديداً بكلمة السر الجديدة
+       ونربطه بالرقم (_custAuth)؛ القواعد لا تقبل إلا الحساب المربوط ← القديم يفقد كل صلاحية فوراً.
+       الترتيب مهم: أنشئ الحساب أولاً، ولا تُحدَّث كلمة السر المعروضة إلا إن نجح. */
+    try{
+        await _createCustAuth(phone,pw);
+    }catch(e){
+        return toast('❌ لم تتغيّر كلمة السر — تعذّر إنشاء حساب الدخول ('+((e&&e.code)||'اتصال')+'). كلمة السر القديمة ما زالت تعمل','error');
+    }
     try{
         const pwHash=await _sha256(pw);
         await _db.ref(_CUSTS_PATH+'/'+phone).update({pwHash});
         _custAccCache[phone].pwHash=pwHash;
         try{ await _db.ref('goldpro/_custPw/'+phone).set(pw); }catch(e){}
-        /* حساب دخول جديد بكلمة السر الجديدة — القديم يفقد الصلاحية تلقائياً */
-        await _createCustAuth(phone,pw);
-        toast('✅ عُيّنت كلمة سر جديدة للزبون «'+rec.name+'» — أبلغه بها','success');
-        try{ renderCustAccounts(); }catch(e){}
-    }catch(e){ toast('تعذّر الحفظ — تحقّق من الاتصال','error'); }
+        toast('✅ تغيّرت كلمة سر «'+rec.name+'» — القديمة لم تعد تعمل. أبلغه بالجديدة','success');
+    }catch(e){ toast('✅ تغيّرت كلمة السر (لكن تعذّر تحديث عرضها — أعد فتح القائمة)','info'); }
+    try{ renderCustAccounts(); }catch(e){}
 }
 window.resetCustomerPw=resetCustomerPw;
 window.addCustomerAccount=addCustomerAccount;

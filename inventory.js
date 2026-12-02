@@ -66,10 +66,13 @@ function renderInvModal(){
         <div style="text-align:center;padding:1rem;color:var(--t3);font-size:.72rem;font-weight:700">💎 الرصيد الإجمالي معروض في الأعلى</div>`;
         return;
     }
+    const _rows=_invRowsHtml(bars);
+    /* البحث: حدّث الصفوف فقط — خانة البحث تبقى كما هي */
+    if(window._invOnlyRows){ const r=document.getElementById('invBarsRows'); if(r){ r.innerHTML=_rows; return; } }
     c.innerHTML=''
       +(invType==='730'?`
         <input type="text" id="invSearchW" inputmode="decimal" placeholder="🔍 بحث بوزن السبيكة…" value="${(window._invSearchW||'').replace(/"/g,'')}"
-            oninput="window._invSearchW=this.value;renderInvModal();if(window.wsUpdSel)wsUpdSel();setTimeout(()=>{const e=document.getElementById('invSearchW');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)"
+            oninput="_invSearchInput(this.value)"
             style="width:100%;box-sizing:border-box;margin-bottom:.45rem;padding:.5rem .7rem;border-radius:9px;border:1.5px solid var(--border);background:var(--card2);color:var(--t);font-family:Tajawal,monospace;font-weight:800;font-size:.85rem;text-align:center">`:'')
       +(invType==='730'?`
         <div id="wsBulkBar" style="display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.45rem .6rem;border:1.5px dashed #0ea5e9;border-radius:10px;margin-bottom:.5rem;background:rgba(14,165,233,.05)">
@@ -83,7 +86,12 @@ function renderInvModal(){
             <button onclick="bulkToRaf()" style="border:none;border-radius:8px;background:#dc2626;color:#fff;padding:.4rem .7rem;font-size:.72rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🔥 رافيناج المحدد</button>
             <button onclick="lendBars()" style="border:none;border-radius:8px;background:#7c3aed;color:#fff;padding:.4rem .7rem;font-size:.72rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🤝 تسليف المحدد</button>
         </div>`:'')
-      +[...bars].reverse().map(b=>`
+      +'<div id="invBarsRows">'+_rows+'</div>';
+}
+/* صفوف السبائك فقط — البحث يُحدّثها دون إعادة بناء خانة البحث (فلا تُغلق لوحة المفاتيح) */
+function _invRowsHtml(bars){
+    if(!bars.length)return '<div style="text-align:center;padding:1.2rem;color:var(--t3);font-size:.8rem">لا سبيكة بهذا الوزن</div>';
+    return [...bars].reverse().map(b=>`
         <div class="bar-item">
             ${invType==='730'?`<input type="checkbox" class="wsSel" data-bid="${b.id}" ${window._invSel&&window._invSel.has(b.id)?'checked':''} onchange="wsUpdSel(this)" style="width:17px;height:17px;accent-color:#0ea5e9;flex:0 0 auto;margin-left:.4rem">`:''}
             <div class="bar-info">
@@ -101,6 +109,18 @@ function renderInvModal(){
             </div>
         </div>`).join('');
 }
+let _invSearchT=null;
+window._invSearchInput=function(v){
+    window._invSearchW=v;
+    clearTimeout(_invSearchT);
+    _invSearchT=setTimeout(()=>{
+        const rows=document.getElementById('invBarsRows');
+        if(!rows||invType!=='730'){ renderInvModal(); return; }
+        window._invOnlyRows=true;
+        try{ renderInvModal(); }finally{ window._invOnlyRows=false; }
+        if(window.wsUpdSel)try{wsUpdSel();}catch(e){}
+    },120);
+};
 
 /* ═══════════ LOAN ═══════════ */
 window.startLoan=(type,id)=>{
