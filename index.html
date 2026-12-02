@@ -75,7 +75,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=461">
+    <link rel="stylesheet" href="style.css?v=462">
     <script>
     /* منع وميض نافذة الدخول: إن كانت الجلسة محفوظة، نخفيها قبل أول رسم */
     (function(){try{
@@ -103,6 +103,21 @@
     }catch(e){}})();
     </script>
     <style>html.gp-has-session #loginOverlay{display:none!important}</style>
+    <style>
+    /* جدول الفاتورة على الهاتف: أرقام كاملة بلا قصّ (6 أعمدة) */
+    @media (max-width:520px){
+      .inv-tbl{table-layout:auto}
+      .inv-tbl th{font-size:.72rem!important;padding:.3rem .12rem!important}
+      .inv-tbl th:first-child,.inv-tbl td.inv-rn{width:14px!important;padding:0 .05rem!important;font-size:.62rem!important}
+      .inv-tbl td{padding:.22rem .08rem!important}
+      .inv-ci{font-size:.92rem!important;padding:.25rem .1rem!important;min-width:0!important;width:100%!important;box-sizing:border-box}
+      .inv-auto-cell{font-size:.88rem!important;padding:.22rem .08rem!important}
+      .inv-sum-cell{font-size:.8rem!important;letter-spacing:-.02em}
+      .inv-tbl tfoot td{font-size:.82rem!important;padding:.35rem .25rem!important;white-space:nowrap}
+      .inv-akhd-input{font-size:.9rem!important;width:100%!important;box-sizing:border-box}
+      .inv-tbl th button{padding:0 .2rem!important;font-size:.6rem!important}
+    }
+    </style>
     <style>
     /* حجاب الدور: يمنع ظهور واجهة الأدمين لغير الأدمين.
        للزبون/العامل: الواجهة الرئيسية مخفية حتى تُبنى واجهته (gp-role-ready).
@@ -305,23 +320,23 @@
                     <tbody id="invInlineBody"></tbody>
                     <tfoot>
                         <tr class="inv-tf-total">
-                            <td class="inv-tf-label" colspan="4">المجموع</td>
+                            <td class="inv-tf-label" colspan="3">المجموع</td>
                             <td class="inv-tf-val" id="invSumEq730">—</td>
                             <td></td>
                             <td class="inv-tf-val inv-sum-cell" id="invSumTotal">—</td>
                         </tr>
                         <tr>
-                            <td class="inv-tf-label" colspan="5">الرصيد السابق</td>
+                            <td class="inv-tf-label" colspan="4">الرصيد السابق</td>
                             <td class="inv-tf-val" colspan="2" id="invPrevBal">—</td>
                         </tr>
                         <tr>
-                            <td class="inv-tf-label" colspan="5">أخذ</td>
+                            <td class="inv-tf-label" colspan="4">أخذ</td>
                             <td colspan="2" style="padding:.05rem .2rem">
-                                <input type="text" class="inv-akhd-input" id="invAkhd" value="0" oninput="calcInvTotals()">
+                                <input type="text" inputmode="numeric" class="inv-akhd-input" id="invAkhd" value="0" oninput="calcInvTotals()">
                             </td>
                         </tr>
                         <tr class="inv-tf-final">
-                            <td class="inv-tf-label" colspan="5" style="color:var(--g400)!important">المجموع النهائي</td>
+                            <td class="inv-tf-label" colspan="4" style="color:var(--g400)!important">المجموع النهائي</td>
                             <td class="inv-tf-val" colspan="2" id="invFinalTotal" style="color:var(--g400)!important">—</td>
                         </tr>
                     </tfoot>
@@ -1335,14 +1350,14 @@
 
 
 <!-- ═══ ملفات JS ═══ -->
-<script src="firebase.js?v=461"></script>
-<script src="app.js?v=461"></script>
-<script src="assistant.js?v=461"></script>
-<script src="inventory.js?v=461"></script>
-<script src="invoice.js?v=461"></script>
-<script src="raffinage.js?v=461"></script>
-<script src="workshops.js?v=461"></script>
-<script src="auth.js?v=461"></script>
+<script src="firebase.js?v=462"></script>
+<script src="app.js?v=462"></script>
+<script src="assistant.js?v=462"></script>
+<script src="inventory.js?v=462"></script>
+<script src="invoice.js?v=462"></script>
+<script src="raffinage.js?v=462"></script>
+<script src="workshops.js?v=462"></script>
+<script src="auth.js?v=462"></script>
 
 
 
