@@ -75,7 +75,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=463">
+    <link rel="stylesheet" href="style.css?v=464">
     <script>
     /* منع وميض نافذة الدخول: إن كانت الجلسة محفوظة، نخفيها قبل أول رسم */
     (function(){try{
@@ -116,6 +116,15 @@
       .inv-tbl tfoot td{font-size:.82rem!important;padding:.35rem .25rem!important;white-space:nowrap}
       .inv-akhd-input{font-size:.9rem!important;width:100%!important;box-sizing:border-box}
       .inv-tbl th button{padding:0 .2rem!important;font-size:.6rem!important}
+    }
+    /* v464: أزرار الرأس في سطر واحد */
+    .hdr-right{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:.3rem!important;min-width:0}
+    .hdr-right>*{flex:0 0 auto}
+    #syncIndicator{font-size:.9rem!important;line-height:1}
+    @media (max-width:520px){
+      .hdr-right .badge{padding:.22rem .45rem!important;font-size:.7rem!important;white-space:nowrap}
+      .hdr-right .icon-btn{width:32px!important;height:32px!important;min-width:32px!important;font-size:.85rem!important}
+      #appVerBadge{font-size:.6rem!important}
     }
     </style>
     <style>
@@ -194,7 +203,7 @@
             </div>
         </div>
         <div class="hdr-right">
-            <span id="syncIndicator" onclick="_syncDiag&&_syncDiag()" style="cursor:pointer" style="font-size:.58rem;font-weight:800;color:var(--t3)">🔴 أوفلاين</span>
+            <span id="syncIndicator" onclick="_syncDiag&&_syncDiag()" style="cursor:pointer;font-weight:800;color:var(--t3)" title="أوفلاين">🔴</span>
             <div class="badge" onclick="openSettings()">⚙ <span id="goldPriceDisplay">12500</span> دج/غ</div>
             <div class="badge" id="userBadge" onclick="openSettings()" title="المستخدم الحالي" style="background:rgba(212,175,55,.15);border-color:var(--g400);color:var(--g400);cursor:pointer">👤 <span id="currentUserDisplay">—</span></div>
             <div class="badge" id="appVerBadge" title="نسخة التطبيق" style="background:rgba(148,163,184,.12);border-color:rgba(148,163,184,.35);color:var(--t3);cursor:default;font-size:.68rem">⛭ <span id="appVerTxt">…</span></div>
@@ -1351,14 +1360,14 @@
 
 
 <!-- ═══ ملفات JS ═══ -->
-<script src="firebase.js?v=463"></script>
-<script src="app.js?v=463"></script>
-<script src="assistant.js?v=463"></script>
-<script src="inventory.js?v=463"></script>
-<script src="invoice.js?v=463"></script>
-<script src="raffinage.js?v=463"></script>
-<script src="workshops.js?v=463"></script>
-<script src="auth.js?v=463"></script>
+<script src="firebase.js?v=464"></script>
+<script src="app.js?v=464"></script>
+<script src="assistant.js?v=464"></script>
+<script src="inventory.js?v=464"></script>
+<script src="invoice.js?v=464"></script>
+<script src="raffinage.js?v=464"></script>
+<script src="workshops.js?v=464"></script>
+<script src="auth.js?v=464"></script>
 
 
 

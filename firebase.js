@@ -1,4 +1,4 @@
-window.FB_JS_VER='v463';
+window.FB_JS_VER='v464';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -77,7 +77,7 @@ function _updSyncIndicator(){
     }
     else{txt='🟢 متصل';clr='var(--gr)';}
     const el=document.getElementById('syncIndicator');
-    if(el){el.textContent=txt;el.style.color=clr;}
+    if(el){const _m=txt.match(/\((\d+)\)/);el.textContent=txt.split(' ')[0]+(_m?' '+_m[1]:'');el.title=txt;el.style.color=clr;}
     /* شارة عائمة للعامل والزبون (رأسهم مخفي) — تُنشأ عند الحاجة */
     if(window._roleLock==='worker'||window._roleLock==='customer'||window._roleLock==='rafpartner'){
         let f=document.getElementById('roleSyncBadge');

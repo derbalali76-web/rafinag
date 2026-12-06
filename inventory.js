@@ -492,18 +492,19 @@ window.confirmLend=function(){
     toast(`🤝 سُلِّفت ${bars.length} سبيكة لـ ${c} — ${fmt(eq,2)} غ (730)`,'success');
 };
 
-/* ═══ v463: أرشيف السبائك الداخلة — كل سبيكة دخلت المخزون (730 و24) مع صاحبها، من الأحداث الحيّة ═══ */
+/* ═══ v464: أرشيف السبائك الداخلة — كل سبيكة دخلت المخزون (730 و24) مع صاحبها، من الأحداث الحيّة ═══ */
 function _barArchiveList(){
     const evs=(typeof _allEvents!=='undefined'&&_allEvents)?_allEvents:[];
     const vE=evs.filter(e=>e.type==='VOID');
     const vT=new Set(vE.map(e=>e.data&&e.data.voids).filter(Boolean));
     const dead=new Set(vE.filter(e=>!vT.has(e.id)).map(e=>e.data&&e.data.voids).filter(Boolean));
-    const inStock=new Set([...(g730||[]),...(g24||[])].map(b=>b.id));
+    const curMap=new Map(); (g730||[]).forEach(b=>curMap.set(b.id,b)); (g24||[]).forEach(b=>curMap.set(b.id,b));
     const out=[], seen=new Set();
     evs.forEach(e=>{
         if(!e||e.type==='VOID'||dead.has(e.id))return;
         const d=e.data||{}, disp=e.display||{};
-        const list=[...(d.barsAdd||[]),...(d.barsAdd730||[]).map(b=>({...b,pool:'730'})),...(d.barsAdd730New||[]).map(b=>({...b,pool:'730'}))];
+        const _arr=x=>Array.isArray(x)?x:(x&&typeof x==='object'?Object.values(x):[]);
+        const list=[..._arr(d.barsAdd),..._arr(d.barsAdd730).map(b=>({...b,pool:'730'})),..._arr(d.barsAdd730New).map(b=>({...b,pool:'730'}))];
         if(!list.length)return;
         const op=disp.op||{}, inv=disp.invoice||disp.inv||{};
         list.forEach(b=>{
@@ -515,7 +516,7 @@ function _barArchiveList(){
             if(!owner&&d.ws!=null&&typeof WS_LIST!=='undefined')owner='ورشة '+(WS_LIST[d.ws]||d.ws);
             out.push({id:b.id,w:+b.w||0,k:+b.k||(b.pool==='24'?1000:730),pool:b.pool==='24'?'24':'730',
                 owner:owner||'—',desc,src:meta.src||'',ts:e.ts||op._ts||0,
-                cur:(g730||[]).concat(g24||[]).find(x=>x.id===b.id)||null,inStock:inStock.has(b.id)});
+                cur:curMap.get(b.id)||null,inStock:curMap.has(b.id)});
         });
     });
     return out.sort((a,b)=>b.ts-a.ts);
@@ -537,7 +538,8 @@ function _barArcRows(){
     const sum=`<div style="display:flex;justify-content:space-between;font-size:.72rem;font-weight:800;color:var(--t2);padding:.3rem .2rem .5rem">
         <span>${L.length} سبيكة</span><span>الوزن: <span dir="ltr">${fmt(tw,2)} g</span></span></div>`;
     if(!L.length)return sum+'<div style="text-align:center;padding:1.5rem;color:var(--t3);font-size:.8rem">لا توجد سبيكة</div>';
-    return sum+L.map(b=>{
+    const MAX=150, more=L.length>MAX?`<div style="text-align:center;padding:.7rem;color:var(--t3);font-size:.72rem">يظهر أحدث ${MAX} — ابحث بالوزن لإيجاد الأقدم</div>`:'';
+    return sum+L.slice(0,MAX).map(b=>{
         const eq=b.pool==='24'?b.w*b.k/1000:b.w*b.k/730;
         const st=b.inStock
             ?`<span style="background:rgba(16,185,129,.15);color:#059669;border-radius:6px;padding:1px 6px;font-size:.62rem;font-weight:800">في المخزون${b.cur&&Math.abs((b.cur.w||0)-b.w)>0.001?' · '+fmt(b.cur.w,2)+'غ':''}</span>`
@@ -554,27 +556,28 @@ function _barArcRows(){
             </div>
             <div style="flex:0 0 58px;text-align:center;font-size:.62rem;color:var(--t3);line-height:1.3">${_barArcDate(b.ts)}</div>
         </div>`;
-    }).join('');
+    }).join('')+more;
 }
 window.openBarArchive=function(){
-    window._barArcData=_barArchiveList();
+    try{
+        window._barArcData=_barArchiveList();
+    }catch(e){ console.error(e); window._barArcData=[]; try{toast('تعذّر بناء الأرشيف','error');}catch(_){} }
     window._barArcQ=''; if(!window._barArcPool)window._barArcPool='all';
-    let ov=document.getElementById('barArcModal'); if(ov)ov.remove();
-    ov=document.createElement('div'); ov.id='barArcModal'; ov.className='modal-overlay active';
-    ov.style.cssText='display:flex;align-items:flex-start;justify-content:center;z-index:9000';
+    let m=document.getElementById('barArcModal');
+    if(!m){ m=document.createElement('div'); m.id='barArcModal'; m.className='modal-overlay'; document.body.appendChild(m); }
     const chip=(v,l)=>`<button type="button" class="bsm" data-pf="${v}" onclick="_barArcPoolSet('${v}')" style="padding:.25rem .7rem;border-radius:14px;font-weight:800;${window._barArcPool===v?'background:var(--g400);color:#111':''}">${l}</button>`;
-    ov.innerHTML=`<div class="modal" style="max-width:560px;width:96%;max-height:90vh;display:flex;flex-direction:column;margin-top:4vh" onclick="event.stopPropagation()">
+    m.innerHTML=`<div class="modal" style="max-width:560px;direction:rtl;font-family:Tajawal,sans-serif">
+        <div class="modal-handle"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
             <h3 style="margin:0;font-size:1rem">🗄️ أرشيف السبائك الداخلة</h3>
-            <button class="bsm" onclick="document.getElementById('barArcModal').remove()">✕</button>
+            <button class="bsm" onclick="closeModal('barArcModal')">✕</button>
         </div>
         <input type="text" id="barArcSearch" inputmode="decimal" autocomplete="off" placeholder="🔍 بحث بوزن السبيكة…" oninput="_barArcInput(this.value)"
-            style="width:100%;padding:.55rem .7rem;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.4));font-size:1rem;margin-bottom:.45rem;box-sizing:border-box">
+            style="width:100%;padding:.55rem .7rem;border-radius:10px;border:1px solid var(--border);font-size:1rem;margin-bottom:.45rem;box-sizing:border-box">
         <div id="barArcChips" style="display:flex;gap:.35rem;margin-bottom:.3rem">${chip('all','الكل')}${chip('730','730')}${chip('24','24')}</div>
-        <div id="barArcRows" style="overflow:auto;flex:1;-webkit-overflow-scrolling:touch">${_barArcRows()}</div>
+        <div id="barArcRows" style="max-height:60vh;overflow-y:auto;-webkit-overflow-scrolling:touch">${_barArcRows()}</div>
     </div>`;
-    ov.addEventListener('click',e=>{ if(e.target===ov)ov.remove(); });
-    document.body.appendChild(ov);
+    m.classList.add('active');
 };
 let _barArcT=null;
 window._barArcInput=function(v){

@@ -5,13 +5,13 @@ const NS = (() => { try {
   return String(seg).toLowerCase().replace(/[^a-z0-9_-]/g,'');
 } catch(e){ return 'root'; } })();
 const CACHE_PREFIX = 'goldpro@' + NS + '-';
-const CACHE = CACHE_PREFIX + 'v463';
+const CACHE = CACHE_PREFIX + 'v464';
 const ASSETS = [
   './','./index.html',
-  './style.css?v=463',
-  './firebase.js?v=463','./app.js?v=463','./assistant.js?v=463',
-  './inventory.js?v=463','./invoice.js?v=463','./raffinage.js?v=463',
-  './workshops.js?v=463','./auth.js?v=463',
+  './style.css?v=464',
+  './firebase.js?v=464','./app.js?v=464','./assistant.js?v=464',
+  './inventory.js?v=464','./invoice.js?v=464','./raffinage.js?v=464',
+  './workshops.js?v=464','./auth.js?v=464',
   './manifest.json',
   './icons/icon-192.png','./icons/icon-512.png',
   './icons/icon-512-maskable.png','./icons/icon-180.png',
