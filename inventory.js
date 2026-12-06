@@ -97,7 +97,7 @@ function _invRowsHtml(bars){
             <div class="bar-info">
                 <strong>${fmt(b.w,2)} غ</strong>
                 <span style="font-size:.66rem;color:var(--g600);font-weight:700"> — عيار ${fmt(b.k||0,1)}</span>
-                <small>${b.desc||''} | ${b.dt||''}</small>
+                <small>${String(b.desc||'').replace(/كسر/g,'سبيكة')} | ${b.dt||''}</small>
             </div>
             <div class="bar-actions">
                 ${invType==='730'
@@ -490,4 +490,99 @@ window.confirmLend=function(){
     if(typeof updAll==='function')updAll();
     if(typeof save==='function')save();
     toast(`🤝 سُلِّفت ${bars.length} سبيكة لـ ${c} — ${fmt(eq,2)} غ (730)`,'success');
+};
+
+/* ═══ v463: أرشيف السبائك الداخلة — كل سبيكة دخلت المخزون (730 و24) مع صاحبها، من الأحداث الحيّة ═══ */
+function _barArchiveList(){
+    const evs=(typeof _allEvents!=='undefined'&&_allEvents)?_allEvents:[];
+    const vE=evs.filter(e=>e.type==='VOID');
+    const vT=new Set(vE.map(e=>e.data&&e.data.voids).filter(Boolean));
+    const dead=new Set(vE.filter(e=>!vT.has(e.id)).map(e=>e.data&&e.data.voids).filter(Boolean));
+    const inStock=new Set([...(g730||[]),...(g24||[])].map(b=>b.id));
+    const out=[], seen=new Set();
+    evs.forEach(e=>{
+        if(!e||e.type==='VOID'||dead.has(e.id))return;
+        const d=e.data||{}, disp=e.display||{};
+        const list=[...(d.barsAdd||[]),...(d.barsAdd730||[]).map(b=>({...b,pool:'730'})),...(d.barsAdd730New||[]).map(b=>({...b,pool:'730'}))];
+        if(!list.length)return;
+        const op=disp.op||{}, inv=disp.invoice||disp.inv||{};
+        list.forEach(b=>{
+            if(!b||!b.id||seen.has(b.id))return; seen.add(b.id);
+            const meta=(disp.bars&&disp.bars[b.id])||{};
+            let desc=String(meta.desc||'').replace(/كسر/g,'سبيكة');
+            let owner=d.c||op.c||inv.c||'';
+            if(!owner){ const m=desc.match(/(?:من|لـ|زبون)\s+(.+?)(?:\s*\(|$)/); if(m)owner=m[1].trim(); }
+            if(!owner&&d.ws!=null&&typeof WS_LIST!=='undefined')owner='ورشة '+(WS_LIST[d.ws]||d.ws);
+            out.push({id:b.id,w:+b.w||0,k:+b.k||(b.pool==='24'?1000:730),pool:b.pool==='24'?'24':'730',
+                owner:owner||'—',desc,src:meta.src||'',ts:e.ts||op._ts||0,
+                cur:(g730||[]).concat(g24||[]).find(x=>x.id===b.id)||null,inStock:inStock.has(b.id)});
+        });
+    });
+    return out.sort((a,b)=>b.ts-a.ts);
+}
+function _barArcDate(ts){
+    if(!ts)return '';
+    const d=new Date(ts), M=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+    return `<span dir="ltr">${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}</span><br><span dir="ltr" style="opacity:.7">${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span>`;
+}
+function _barArcRows(){
+    const q=(window._barArcQ||'').trim(), pf=window._barArcPool||'all';
+    let L=window._barArcData||[];
+    if(pf!=='all')L=L.filter(b=>b.pool===pf);
+    if(q){
+        const qn=parseFloat(q.replace(',','.'));
+        L=L.filter(b=>{const ws=String(b.w),wf=fmt(b.w,2);return ws.includes(q)||wf.includes(q)||(!isNaN(qn)&&Math.abs(b.w-qn)<0.01);});
+    }
+    const tw=L.reduce((s,b)=>s+b.w,0), te=L.reduce((s,b)=>s+(b.pool==='24'?b.w*b.k/1000:b.w*b.k/730),0);
+    const sum=`<div style="display:flex;justify-content:space-between;font-size:.72rem;font-weight:800;color:var(--t2);padding:.3rem .2rem .5rem">
+        <span>${L.length} سبيكة</span><span>الوزن: <span dir="ltr">${fmt(tw,2)} g</span></span></div>`;
+    if(!L.length)return sum+'<div style="text-align:center;padding:1.5rem;color:var(--t3);font-size:.8rem">لا توجد سبيكة</div>';
+    return sum+L.map(b=>{
+        const eq=b.pool==='24'?b.w*b.k/1000:b.w*b.k/730;
+        const st=b.inStock
+            ?`<span style="background:rgba(16,185,129,.15);color:#059669;border-radius:6px;padding:1px 6px;font-size:.62rem;font-weight:800">في المخزون${b.cur&&Math.abs((b.cur.w||0)-b.w)>0.001?' · '+fmt(b.cur.w,2)+'غ':''}</span>`
+            :`<span style="background:rgba(148,163,184,.18);color:var(--t3);border-radius:6px;padding:1px 6px;font-size:.62rem;font-weight:800">خرجت</span>`;
+        return `<div style="display:flex;gap:.5rem;align-items:center;padding:.5rem .35rem;border-bottom:1px solid var(--bd,rgba(148,163,184,.25))">
+            <div style="flex:1;min-width:0">
+                <div style="font-weight:800;font-size:.86rem">${String(b.owner).replace(/</g,'&lt;')}</div>
+                <div style="font-size:.66rem;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.desc.replace(/</g,'&lt;')||b.src}</div>
+                <div style="margin-top:2px">${st} <span style="font-size:.6rem;color:var(--t3)">${b.pool==='24'?'مخزون 24':'مخزون 730'}</span></div>
+            </div>
+            <div style="text-align:left;flex:0 0 auto">
+                <div style="font-weight:900;font-size:.9rem" dir="ltr">${fmt(b.w,2)} g</div>
+                <div style="font-size:.64rem;color:var(--g600);font-weight:700">عيار ${fmt(b.k,0)} · <span dir="ltr">${fmt(eq,2)}</span> ${b.pool==='24'?'(24)':'(730)'}</div>
+            </div>
+            <div style="flex:0 0 58px;text-align:center;font-size:.62rem;color:var(--t3);line-height:1.3">${_barArcDate(b.ts)}</div>
+        </div>`;
+    }).join('');
+}
+window.openBarArchive=function(){
+    window._barArcData=_barArchiveList();
+    window._barArcQ=''; if(!window._barArcPool)window._barArcPool='all';
+    let ov=document.getElementById('barArcModal'); if(ov)ov.remove();
+    ov=document.createElement('div'); ov.id='barArcModal'; ov.className='modal-overlay active';
+    ov.style.cssText='display:flex;align-items:flex-start;justify-content:center;z-index:9000';
+    const chip=(v,l)=>`<button type="button" class="bsm" data-pf="${v}" onclick="_barArcPoolSet('${v}')" style="padding:.25rem .7rem;border-radius:14px;font-weight:800;${window._barArcPool===v?'background:var(--g400);color:#111':''}">${l}</button>`;
+    ov.innerHTML=`<div class="modal" style="max-width:560px;width:96%;max-height:90vh;display:flex;flex-direction:column;margin-top:4vh" onclick="event.stopPropagation()">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
+            <h3 style="margin:0;font-size:1rem">🗄️ أرشيف السبائك الداخلة</h3>
+            <button class="bsm" onclick="document.getElementById('barArcModal').remove()">✕</button>
+        </div>
+        <input type="text" id="barArcSearch" inputmode="decimal" autocomplete="off" placeholder="🔍 بحث بوزن السبيكة…" oninput="_barArcInput(this.value)"
+            style="width:100%;padding:.55rem .7rem;border-radius:10px;border:1px solid var(--bd,rgba(148,163,184,.4));font-size:1rem;margin-bottom:.45rem;box-sizing:border-box">
+        <div id="barArcChips" style="display:flex;gap:.35rem;margin-bottom:.3rem">${chip('all','الكل')}${chip('730','730')}${chip('24','24')}</div>
+        <div id="barArcRows" style="overflow:auto;flex:1;-webkit-overflow-scrolling:touch">${_barArcRows()}</div>
+    </div>`;
+    ov.addEventListener('click',e=>{ if(e.target===ov)ov.remove(); });
+    document.body.appendChild(ov);
+};
+let _barArcT=null;
+window._barArcInput=function(v){
+    window._barArcQ=v; clearTimeout(_barArcT);
+    _barArcT=setTimeout(()=>{ const r=document.getElementById('barArcRows'); if(r)r.innerHTML=_barArcRows(); },150);
+};
+window._barArcPoolSet=function(v){
+    window._barArcPool=v;
+    document.querySelectorAll('#barArcChips [data-pf]').forEach(b=>{const on=b.dataset.pf===v;b.style.background=on?'var(--g400)':'';b.style.color=on?'#111':'';});
+    const r=document.getElementById('barArcRows'); if(r)r.innerHTML=_barArcRows();
 };

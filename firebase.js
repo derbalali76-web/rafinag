@@ -1,4 +1,4 @@
-window.FB_JS_VER='v462';
+window.FB_JS_VER='v463';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -753,7 +753,7 @@ function _applyEvt(st,evt){
             if(d.barUpdates730&&d.barUpdates730.length){d.barUpdates730.forEach(upd=>{const bar=st.g730.find(b=>b.id===upd.id);if(bar){ if(upd.prevW!=null){ bar.w=parseFloat((bar.w-(upd.prevW-upd.newW)).toFixed(4)); } else { bar.w=upd.newW; } }});}
             if(d.barsAdd24&&d.barsAdd24.length){d.barsAdd24.forEach(bar=>{const meta=disp.bars&&disp.bars[bar.id];st.g24.push({...bar,desc:meta?.desc||'رافيناج',dt:meta?.dt||'',src:meta?.src||'رافيناج',_ts:evt.ts});});}
             /* حركة مخزون خاصة بفرع الزبون */
-            if(d.barsAdd730&&d.barsAdd730.length){d.barsAdd730.forEach(bar=>{const meta=disp.bars&&disp.bars[bar.id];st.g730.push({...bar,desc:meta?.desc||'رافيناج - كسر زبون',dt:meta?.dt||'',src:meta?.src||'رافيناج',_ts:evt.ts});});}
+            if(d.barsAdd730&&d.barsAdd730.length){d.barsAdd730.forEach(bar=>{const meta=disp.bars&&disp.bars[bar.id];st.g730.push({...bar,desc:meta?.desc||'رافيناج - سبيكة زبون',dt:meta?.dt||'',src:meta?.src||'رافيناج',_ts:evt.ts});});}
             if(d.barsRemove24&&d.barsRemove24.length){const ids=new Set(d.barsRemove24);st.g24=st.g24.filter(b=>!ids.has(b.id));}
             if(d.barUpdates24&&d.barUpdates24.length){d.barUpdates24.forEach(upd=>{const bar=st.g24.find(b=>b.id===upd.id);if(bar){ if(upd.prevW!=null){ bar.w=parseFloat((bar.w-(upd.prevW-upd.newW)).toFixed(4)); } else { bar.w=upd.newW; } }});}
             if(d.out24!=null)_drain24(d.out24);   /* دفع لانقو بالنمط السائل من مخزون 24 */
@@ -801,7 +801,7 @@ function _applyEvt(st,evt){
                 if(!b){for(const w of Object.keys(st.wsBars)){b=(st.wsBars[w]||[]).find(x=>x.id===u.id);if(b)break;}}
                 if(b){ if(u.prevW!=null){b.w=parseFloat((b.w-(u.prevW-u.newW)).toFixed(4));} else {b.w=u.newW;} if(u.newK!=null)b.k=u.newK; }
             });
-            (d.barsAdd730New||[]).forEach(b=>st.g730.push({...b,desc:'رافيناج - كسر زبون (تعديل)',src:'رافيناج',_ts:evt.ts}));
+            (d.barsAdd730New||[]).forEach(b=>st.g730.push({...b,desc:'رافيناج - سبيكة زبون (تعديل)',src:'رافيناج',_ts:evt.ts}));
             if(d.barsRemove730&&d.barsRemove730.length){
                 const ids=new Set(d.barsRemove730);
                 st.g730=st.g730.filter(b=>!ids.has(b.id));

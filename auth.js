@@ -242,6 +242,7 @@ function _finishLogin(uname,pw,role,ws,custName){
     _baseRef=_db.ref((_SITE?`goldpro/${_SITE}/`:'goldpro/')+'admin/data');
     localStorage.setItem('gp12_auth','1');localStorage.setItem('gp12_user',uname);
     const ud=document.getElementById('currentUserDisplay');if(ud)ud.textContent=uname;
+    {const ab=document.getElementById('barArcBtn');if(ab)ab.style.display=_sessionRole==='admin'?'':'none';}
     /* الأدوار المقيدة: أسدل ستارة الإقلاع قبل تلاشي شاشة الدخول —
        وإلا تنكشف واجهة المسؤول خلفها للحظات (تُرفع بعد اكتمال واجهة الدور، وصمام 6ث) */
     if(role!=='admin'){
@@ -468,6 +469,7 @@ async function _checkAuth(){
         _LSDRAFT='gp12_draft_'+(_SITE?_SITE+'_':'')+savedUser;
         _baseRef=_db.ref((_SITE?`goldpro/${_SITE}/`:'goldpro/')+'admin/data');
         const ud=document.getElementById('currentUserDisplay');if(ud)ud.textContent=savedUser;
+        {const ab=document.getElementById('barArcBtn');if(ab)ab.style.display=_sessionRole==='admin'?'':'none';}
         document.getElementById('loginOverlay').remove();
         /* ═ حرج: طبّق تقييد الدور فوراً (قبل تحميل البيانات) ═
            الدور محفوظ محلياً — لا يحتاج إنترنت. هكذا لا تظهر واجهة الأدمين للزبون

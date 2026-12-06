@@ -1,4 +1,4 @@
-window.RAF_JS_VER='v462';
+window.RAF_JS_VER='v463';
 /* ═══════════ RAFFINAGE ═══════════ */
 let rafRows=4;
 const _rafSentIds=new Set();
@@ -456,7 +456,7 @@ window.saveCustomerRaf=async function(){
     /* كسر الزبون يُضاف إلى مخزون 730 (سطر لكل بند) */
     const barsAdd730=rows.map(r=>{
         const bid=uid();
-        dispBars[bid]={desc:'رافيناج - كسر زبون '+c,dt,src:'رافيناج'};
+        dispBars[bid]={desc:'رافيناج - سبيكة زبون '+c,dt,src:'رافيناج'};
         return {id:bid,pool:'730',w:r.w,k:r.k};
     });
     /* ═══ وضع التعديل (نموذج rafinag): RAF_EDIT يحدّث نفس السبيكة والفاتورة + قيد فرق ═══ */
