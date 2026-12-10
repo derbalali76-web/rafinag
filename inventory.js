@@ -492,7 +492,7 @@ window.confirmLend=function(){
     toast(`🤝 سُلِّفت ${bars.length} سبيكة لـ ${c} — ${fmt(eq,2)} غ (730)`,'success');
 };
 
-/* ═══ v465: أرشيف السبائك الداخلة — كل سبيكة دخلت المخزون (730 و24) مع صاحبها، من الأحداث الحيّة ═══ */
+/* ═══ v466: أرشيف السبائك الداخلة — كل سبيكة دخلت المخزون (730 و24) مع صاحبها، من الأحداث الحيّة ═══ */
 function _barArchiveList(){
     const evs=(typeof _allEvents!=='undefined'&&_allEvents)?_allEvents:[];
     const vE=evs.filter(e=>e.type==='VOID');

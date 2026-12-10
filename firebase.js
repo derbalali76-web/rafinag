@@ -1,4 +1,4 @@
-window.FB_JS_VER='v465';
+window.FB_JS_VER='v466';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",

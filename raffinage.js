@@ -1,4 +1,4 @@
-window.RAF_JS_VER='v465';
+window.RAF_JS_VER='v466';
 /* ═══════════ RAFFINAGE ═══════════ */
 let rafRows=4;
 const _rafSentIds=new Set();
@@ -246,9 +246,12 @@ window.saveSimpleRaf=()=>{
     }
     if(totalSentW<=0)return toast('أدخل وزن الكسر المرسل','error');
     const avail730=g730.reduce((s,b)=>s+(b.w||0),0);
-    if(totalSentW>avail730+0.001)return toast(`⚠️ مخزون 730 غير كافٍ (متاح: ${fmt(avail730,2)} غ)`,'error');
+    /* في التعديل: الكسر خرج أصلاً — فحص الزيادة فقط يتمّ داخل فرع التعديل */
+    const _isRefEdit=!!(window._rafEditMeta&&window._rafEditMeta.rid&&window._rafEditMeta.refiner);
+    if(!_isRefEdit&&totalSentW>avail730+0.001)return toast(`⚠️ مخزون 730 غير كافٍ (متاح: ${fmt(avail730,2)} غ)`,'error');
     const feeRate=parseFloat(document.getElementById('rafFee')?.value)||0;
-    if(feeRate<=0)return toast('أدخل سعر الأجرة (دج/غ)','error');
+    /* v466: الأجرة 0 مسموحة بعد تأكيد */
+    if(feeRate<=0&&!confirm('الأجرة = 0\n\nحفظ الفاتورة بدون أجرة؟')){ document.getElementById('rafFee')?.focus(); return; }
     const totalDinar=totalSentW*feeRate;
     const sawared=parseFloat(String(document.getElementById('rafSawared')?.value||'').replace(/\s/g,'').replace(',','.'))||0;
     const lanqo=parseFloat(document.getElementById('rafLanqo')?.value)||0;
@@ -409,7 +412,7 @@ window.saveCustomerRaf=async function(){
     if(totalW<=0)return toast('أدخل وزن كسر الزبون','error');
     const feeRate=parseFloat(document.getElementById('rafFee')?.value)||0;
     /* لا حفظ بلا أجرة — إلا لزبونٍ قاعدته «بلا أجرة» (مثل صلاح) */
-    /* v465: الأجرة 0 مسموحة بعد تأكيد */
+    /* v466: الأجرة 0 مسموحة بعد تأكيد */
     if(custFeeMode(c)!=='none'&&feeRate<=0){
         if(!confirm('الأجرة = 0\n\nحفظ الفاتورة بدون أجرة؟')){
             document.getElementById('rafFee')?.focus();
