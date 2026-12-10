@@ -1,4 +1,4 @@
-window.APP_JS_VER='v464';
+window.APP_JS_VER='v465';
 /* ═══════════ STATE ═══════════ */
 let B={دينار:0,'ذهب 730':0,'ذهب 24':0,دولار:0,vg730:0,vg24:0};
 let ops=[],invoices=[],debts=[],loans=[],rafInvoices=[],dollInvoices=[],dubaiInvoices=[];
@@ -1385,6 +1385,7 @@ window.editRafInv=(id)=>{
     }
     if(!confirm('تعديل عملية الرافيناج؟ ستُحذف القديمة وتُفتح للتعديل، ثم احفظ.'))return;
     const snap=_invSnapshot('rafInvoice',id); if(!snap){toast('تعذّر التعديل','error');return;}
+    window._rafFeeOnly=false;
     /* أين تعيش سبائك هذه الفاتورة؟ مفقودة (بيعت/استُهلكت) ← منع التعديل */
     {
         const prod=[...(snap.data.barsAdd730||[]),...(snap.data.barsAdd24||[])].map(b=>b.id);
@@ -1393,8 +1394,14 @@ window.editRafInv=(id)=>{
             const wsOf={}; Object.keys(wsBars||{}).forEach(w=>(wsBars[w]||[]).forEach(b=>wsOf[b.id]=w));
             const missing=prod.filter(bid=>!in730.has(bid)&&!in24.has(bid)&&!wsOf[bid]);
             if(missing.length){
-                toast('🚫 لا يمكن التعديل: سبيكة من هذه الفاتورة استُهلكت (بيع/جلسة ورشة/…) — احذف العملية المستهلِكة أولاً','error');
-                return;
+                /* v465: فاتورة زبون خرجت سبيكتها — يُسمح بتعديل الأجرة/الثمن فقط (الوزن والعيار مقفلان) */
+                if(r.mode==='customer'){
+                    if(!confirm('ℹ️ سبيكة هذه الفاتورة خرجت من المخزون.\n\nيمكنك تعديل الأجرة (الثمن) فقط — الوزن والعيار مقفلان حتى لا يفسد الحساب.\n\nمتابعة؟'))return;
+                    window._rafFeeOnly=true;
+                }else{
+                    toast('🚫 لا يمكن التعديل: سبيكة من هذه الفاتورة استُهلكت (بيع/جلسة ورشة/…) — احذف العملية المستهلِكة أولاً','error');
+                    return;
+                }
             }
             const wsHit=prod.map(bid=>wsOf[bid]).find(Boolean);
             if(wsHit)toast('ℹ️ سبيكة هذه الفاتورة في '+(WS_LIST[wsHit]||'الورشة')+' — ستُعدَّل هناك في مكانها','info');
@@ -1406,7 +1413,9 @@ window.editRafInv=(id)=>{
         window._rafEditMeta={reason:null,rid:id,origSettled:!!r.settled,
             origPrevD:r.prevD||0,origPrevG:r.prevG||0,
             orig:{sentW:r.sentW||0,eq24:r.eq24||0,fee:r.fee||0,dt:r.dt||''},
-            barIds:(snap.data.barsAdd730||[]).map(b=>b.id)};
+            barIds:(snap.data.barsAdd730||[]).map(b=>b.id),
+            feeOnly:!!window._rafFeeOnly, origRows:(r.rows||[]).map(x=>({w:+x.w||0,k:+x.k||730}))};
+        window._rafFeeOnly=false;
     }else{
         /* ═ فرع عثمان أيضاً على نموذج rafinag: بلا إلغاء — RAF_EDIT يسوّي الفروقات ═ */
         window._editRestore=null;
@@ -1436,9 +1445,17 @@ window.editRafInv=(id)=>{
         else setRafMode('refiner');
     }
     if(typeof calcRaf==='function')calcRaf();
+    if(window._rafEditMeta&&window._rafEditMeta.feeOnly)_rafLockRows(true);
 
     _showRafEditBanner();
     toast('✏️ عدّل ثم احفظ','info');
+};
+/* v465: قفل الوزن والعيار (تعديل الأجرة فقط) */
+window._rafLockRows=function(on){
+    document.querySelectorAll('[id^="rafW_"],[id^="rafK_"]').forEach(el=>{
+        if(on){el.readOnly=true;el.style.opacity='.55';el.title='مقفل — السبيكة خرجت من المخزون';}
+        else{el.readOnly=false;el.style.opacity='';el.title='';}
+    });
 };
 function _showRafEditBanner(){
     let b=document.getElementById('rafEditBanner');
@@ -1448,7 +1465,7 @@ function _showRafEditBanner(){
         b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;background:#c2410c;color:#fff;border-radius:10px;padding:.45rem .8rem;display:flex;align-items:center;gap:.7rem;box-shadow:0 4px 16px rgba(194,65,12,.4);font-family:Tajawal,sans-serif;font-size:.82rem';
         document.body.appendChild(b);
     }
-    b.innerHTML=`✏️ وضع تعديل الرافيناج <button onclick="cancelRafEdit()" style="background:rgba(255,255,255,.25);border:none;color:#fff;border-radius:6px;padding:.2rem .65rem;font-weight:800;cursor:pointer;font-family:inherit">إلغاء</button>`;
+    b.innerHTML=`✏️ وضع تعديل الرافيناج${(window._rafEditMeta&&window._rafEditMeta.feeOnly)?' — الأجرة فقط':''} <button onclick="cancelRafEdit()" style="background:rgba(255,255,255,.25);border:none;color:#fff;border-radius:6px;padding:.2rem .65rem;font-weight:800;cursor:pointer;font-family:inherit">إلغاء</button>`;
     b.style.display='flex';
 }
 window._hideRafEditBanner=()=>{ const b=document.getElementById('rafEditBanner'); if(b)b.style.display='none'; };

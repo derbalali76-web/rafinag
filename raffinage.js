@@ -1,4 +1,4 @@
-window.RAF_JS_VER='v464';
+window.RAF_JS_VER='v465';
 /* ═══════════ RAFFINAGE ═══════════ */
 let rafRows=4;
 const _rafSentIds=new Set();
@@ -409,9 +409,12 @@ window.saveCustomerRaf=async function(){
     if(totalW<=0)return toast('أدخل وزن كسر الزبون','error');
     const feeRate=parseFloat(document.getElementById('rafFee')?.value)||0;
     /* لا حفظ بلا أجرة — إلا لزبونٍ قاعدته «بلا أجرة» (مثل صلاح) */
+    /* v465: الأجرة 0 مسموحة بعد تأكيد */
     if(custFeeMode(c)!=='none'&&feeRate<=0){
-        document.getElementById('rafFee')?.focus();
-        return toast('⚠️ أدخل أجرة الرافيناج (دج/غ) قبل الحفظ','error');
+        if(!confirm('الأجرة = 0\n\nحفظ الفاتورة بدون أجرة؟')){
+            document.getElementById('rafFee')?.focus();
+            return;
+        }
     }
     const totalFee=calcCustFee(c,totalW,eq24,feeRate);
     const settled=_rafSettled;
@@ -478,11 +481,16 @@ window.saveCustomerRaf=async function(){
         const settled0=sTo;
         const barIds=_em.barIds||[];
         const barUpdates730=[],barsAdd730New=[],removedIds=[];
-        rows.forEach((r2,i)=>{
+        if(_em.feeOnly){
+            /* تعديل الأجرة فقط: الوزن والعيار يجب أن يبقيا كما هما، ولا تُلمس السبائك */
+            const o=_em.origRows||[];
+            const same=o.length===rows.length&&o.every((x,i)=>Math.abs(x.w-rows[i].w)<0.0005&&Math.abs(x.k-rows[i].k)<0.0005);
+            if(!same)return toast('🚫 السبيكة خرجت من المخزون — يمكن تعديل الأجرة فقط، لا الوزن ولا العيار','error');
+        }else rows.forEach((r2,i)=>{
             if(i<barIds.length)barUpdates730.push({id:barIds[i],newW:r2.w,newK:r2.k});
             else barsAdd730New.push({id:uid(),pool:'730',w:r2.w,k:r2.k});
         });
-        for(let i=rows.length;i<barIds.length;i++)removedIds.push(barIds[i]);
+        if(!_em.feeOnly)for(let i=rows.length;i<barIds.length;i++)removedIds.push(barIds[i]);
         const _now=new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
         const _opd=_em.origPrevD||0,_opg=_em.origPrevG||0;
         const patch={rows,sentW:totalW,eq24,fee:totalFee,feeRate,settled:settled0,
@@ -574,6 +582,7 @@ window.saveCustomerRaf=async function(){
 
 window.resetRafForm=()=>{
     window._rafEditMeta=null;
+    try{if(window._rafLockRows)window._rafLockRows(false);}catch(e){}
     /* لا نلمس _rafEditWs هنا — الحفظ ينظفه؛ الاسترجاع ينظفه في app.js */
     _rafSentIds.clear();
     document.getElementById('rafCustomer').value='';
@@ -864,7 +873,7 @@ window.openRafFeePick=function(){
         m.innerHTML=`<div style="background:var(--card);border:1.5px solid var(--rd);border-radius:16px;max-width:280px;width:100%;box-shadow:0 14px 50px rgba(0,0,0,.55);padding:1rem">
             <div style="font-weight:900;color:var(--rd);text-align:center;margin-bottom:.7rem;font-size:.95rem">💰 اختر الأجرة (دج/غ)</div>
             <div style="display:flex;flex-direction:column;gap:.55rem">
-                ${[1000,1500,2000].map(v=>`
+                ${[0,1000,1500,2000].map(v=>`
                 <button onclick="_pickRafFee(${v})"
                     style="padding:.85rem;border-radius:12px;border:1.5px solid var(--rd);background:rgba(239,68,68,.08);color:var(--rd);font-weight:900;font-family:monospace;font-size:1.25rem;cursor:pointer">${v.toLocaleString('fr-FR')}</button>`).join('')}
             </div></div>`;
