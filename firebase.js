@@ -1,4 +1,4 @@
-window.FB_JS_VER='v466';
+window.FB_JS_VER='v468';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -55,10 +55,15 @@ window._syncDiag=function(){
         setTimeout(()=>{ if(_fbOnline)toast('🟢 عاد الاتصال','success'); },2500);
         return;
     }
+    let _types='';
+    try{ const c={}; [..._unsyncedIds].forEach(id=>{const e=_allEvents.find(x=>x.id===id);const t=e?e.type:'?';c[t]=(c[t]||0)+1;});
+         (typeof _outboxRead==='function'?_outboxRead():[]).forEach(e=>{if(e&&!_unsyncedIds.has(e.id)){c[e.type]=(c[e.type]||0)+1;}});
+         _types=Object.keys(c).map(k=>k+': '+c[k]).join('، '); }catch(_){}
+    const _em=(_auth&&_auth.currentUser&&_auth.currentUser.email)||'—';
     const msg='حالة المزامنة:\n'
-        +'• معلّق: '+n+' قيد\n'
-        +'• جلسة Firebase: '+(authOk?'نشطة ✓':'ساقطة ✗ (سأعيد فتحها)')+'\n'
-        +'• آخر خطأ: '+err+'\n\nسأعيد المحاولة الآن…';
+        +'• معلّق: '+n+' قيد'+(_types?' ('+_types+')':'')+'\n'
+        +'• جلسة Firebase: '+(authOk?'نشطة ✓ '+_em:'ساقطة ✗ (سأعيد فتحها)')+'\n'
+        +'• آخر خطأ: '+err+(window._reauthErr?'\n• خطأ الدخول: '+window._reauthErr:'')+'\n\nسأعيد المحاولة الآن…';
     try{if(typeof appAlert==='function')appAlert(msg);else alert(msg);}catch(_){alert(msg);}
     if(!authOk&&typeof window._silentReauth==='function')window._silentReauth().then(()=>setTimeout(_retryUnsynced,1200));
     else{_fbReconnect();setTimeout(_retryUnsynced,1500);}
@@ -95,6 +100,17 @@ function _updSyncIndicator(){
         f.textContent=txt;f.style.color=clr;
     }
 }
+/* v468: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
+   (القواعد تمنع إعادة كتابته) — نُسقطه من قائمة «غير محفوظ» بدل أن يعلق للأبد. */
+function _fbHealDenied(eid,e){
+    try{
+        const code=String((e&&e.code)||e||'').toUpperCase();
+        if(code.indexOf('PERMISSION')<0||!_baseRef||!eid)return;
+        _baseRef.child('events/'+eid+'/id').once('value').then(sn=>{
+            if(sn.exists()){ _unsyncedIds.delete(eid); try{_outboxDrop(eid);}catch(_){} _updSyncIndicator(); }
+        }).catch(()=>{});
+    }catch(_){}
+}
 function _pushUnsyncedToFb(){
     if(window._roleLock==='customer'){ try{_unsyncedIds.clear();}catch(e){} return; }
     if(!_baseRef||!_unsyncedIds.size)return;
@@ -105,7 +121,7 @@ function _pushUnsyncedToFb(){
         try{
             _baseRef.child('events/'+eid).set(_withSrv(JSON.parse(JSON.stringify(_withOwner(evt)))))
                 .then(()=>{_unsyncedIds.delete(eid);_updSyncIndicator();})
-                .catch(_fbErr);
+                .catch(e=>{_fbErr(e);_fbHealDenied(eid,e);});
         }catch(e){}
     });
 }
@@ -126,7 +142,7 @@ function _fbSetEvent(evt){
                 try{ if(evt.ts) _baseRef.child('_meta/lastTs').set(Math.max(evt.ts,Date.now())); }catch(e){}
                 try{ _baseRef.child('_meta/lastSrv').set(firebase.database.ServerValue.TIMESTAMP); }catch(e){}
             })
-            .catch(e=>{_fbErr(e);});
+            .catch(e=>{_fbErr(e);_fbHealDenied(evt.id,e);});
     }catch(e){_fbErr(e);}
 }
 
@@ -1428,7 +1444,7 @@ function _outboxFlush(){
             const _clean=_withSrv(JSON.parse(JSON.stringify(_withOwner(evt))));
             _baseRef.child('events/'+evt.id).set(_clean)
                 .then(()=>{ _outboxDrop(evt.id); try{_unsyncedIds.delete(evt.id);_updSyncIndicator();}catch(_){} })
-                .catch(()=>{});
+                .catch(e=>{ try{window._lastFbErr=(e&&e.code)||String(e);}catch(_){} _fbHealDenied(evt.id,e); });
         }catch(e){}
     });
 }

@@ -1,4 +1,4 @@
-window.RAF_JS_VER='v466';
+window.RAF_JS_VER='v468';
 /* ═══════════ RAFFINAGE ═══════════ */
 let rafRows=4;
 const _rafSentIds=new Set();
@@ -250,7 +250,7 @@ window.saveSimpleRaf=()=>{
     const _isRefEdit=!!(window._rafEditMeta&&window._rafEditMeta.rid&&window._rafEditMeta.refiner);
     if(!_isRefEdit&&totalSentW>avail730+0.001)return toast(`⚠️ مخزون 730 غير كافٍ (متاح: ${fmt(avail730,2)} غ)`,'error');
     const feeRate=parseFloat(document.getElementById('rafFee')?.value)||0;
-    /* v466: الأجرة 0 مسموحة بعد تأكيد */
+    /* v468: الأجرة 0 مسموحة بعد تأكيد */
     if(feeRate<=0&&!confirm('الأجرة = 0\n\nحفظ الفاتورة بدون أجرة؟')){ document.getElementById('rafFee')?.focus(); return; }
     const totalDinar=totalSentW*feeRate;
     const sawared=parseFloat(String(document.getElementById('rafSawared')?.value||'').replace(/\s/g,'').replace(',','.'))||0;
@@ -412,7 +412,7 @@ window.saveCustomerRaf=async function(){
     if(totalW<=0)return toast('أدخل وزن كسر الزبون','error');
     const feeRate=parseFloat(document.getElementById('rafFee')?.value)||0;
     /* لا حفظ بلا أجرة — إلا لزبونٍ قاعدته «بلا أجرة» (مثل صلاح) */
-    /* v466: الأجرة 0 مسموحة بعد تأكيد */
+    /* v468: الأجرة 0 مسموحة بعد تأكيد */
     if(custFeeMode(c)!=='none'&&feeRate<=0){
         if(!confirm('الأجرة = 0\n\nحفظ الفاتورة بدون أجرة؟')){
             document.getElementById('rafFee')?.focus();

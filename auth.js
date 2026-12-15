@@ -62,7 +62,18 @@ window._silentReauth=async function(){
         catch(_){ await firebase.auth().signInWithEmailAndPassword(email,pw); }
         console.warn('[GoldPro] أعيد فتح جلسة Firebase صامتاً');
         return true;
-    }catch(e){ console.warn('[GoldPro] فشل إعادة الدخول الصامت:',e&&e.code); return false; }
+    }catch(e){
+        const code=(e&&e.code)||String(e);
+        console.warn('[GoldPro] فشل إعادة الدخول الصامت:',code);
+        window._reauthErr=code;
+        /* v468: كلمة السر تغيّرت (أو الحساب حُذف/عُطّل) — الجلسة لن تعود وحدها.
+           العمليات محفوظة في صندوق الصادر على الهاتف وتُرفع بعد الدخول من جديد. */
+        if(/wrong-password|invalid-credential|invalid-login|user-not-found|user-disabled/.test(code)&&!window._reauthWarned){
+            window._reauthWarned=true;
+            try{ alert('🔑 تغيّرت كلمة السر أو أُوقف الحساب — لا يمكن حفظ العمليات في السحابة.\n\nاضغط «خروج» ثم ادخل بكلمة السر الجديدة.\nعملياتك غير المحفوظة باقية في الهاتف وستُرفع تلقائياً بعد الدخول.'); }catch(_){}
+        }
+        return false;
+    }
     finally{ _reauthBusy=false; }
 };
 
@@ -242,7 +253,7 @@ function _finishLogin(uname,pw,role,ws,custName){
     _baseRef=_db.ref((_SITE?`goldpro/${_SITE}/`:'goldpro/')+'admin/data');
     localStorage.setItem('gp12_auth','1');localStorage.setItem('gp12_user',uname);
     const ud=document.getElementById('currentUserDisplay');if(ud)ud.textContent=uname;
-    {const ab=document.getElementById('barArcBtn');if(ab)ab.style.display=_sessionRole==='admin'?'':'none';}
+    {const ab=document.getElementById('barArcBtn');if(ab)ab.style.display=_sessionRole==='admin'?'':'none';const pb=document.getElementById('wsProvBtn');if(pb)pb.style.display=_sessionRole==='admin'?'':'none';}
     /* الأدوار المقيدة: أسدل ستارة الإقلاع قبل تلاشي شاشة الدخول —
        وإلا تنكشف واجهة المسؤول خلفها للحظات (تُرفع بعد اكتمال واجهة الدور، وصمام 6ث) */
     if(role!=='admin'){
@@ -469,7 +480,7 @@ async function _checkAuth(){
         _LSDRAFT='gp12_draft_'+(_SITE?_SITE+'_':'')+savedUser;
         _baseRef=_db.ref((_SITE?`goldpro/${_SITE}/`:'goldpro/')+'admin/data');
         const ud=document.getElementById('currentUserDisplay');if(ud)ud.textContent=savedUser;
-        {const ab=document.getElementById('barArcBtn');if(ab)ab.style.display=_sessionRole==='admin'?'':'none';}
+        {const ab=document.getElementById('barArcBtn');if(ab)ab.style.display=_sessionRole==='admin'?'':'none';const pb=document.getElementById('wsProvBtn');if(pb)pb.style.display=_sessionRole==='admin'?'':'none';}
         document.getElementById('loginOverlay').remove();
         /* ═ حرج: طبّق تقييد الدور فوراً (قبل تحميل البيانات) ═
            الدور محفوظ محلياً — لا يحتاج إنترنت. هكذا لا تظهر واجهة الأدمين للزبون

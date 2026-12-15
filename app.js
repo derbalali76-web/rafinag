@@ -1,4 +1,4 @@
-window.APP_JS_VER='v466';
+window.APP_JS_VER='v468';
 /* ═══════════ STATE ═══════════ */
 let B={دينار:0,'ذهب 730':0,'ذهب 24':0,دولار:0,vg730:0,vg24:0};
 let ops=[],invoices=[],debts=[],loans=[],rafInvoices=[],dollInvoices=[],dubaiInvoices=[];
@@ -1394,7 +1394,7 @@ window.editRafInv=(id)=>{
             const wsOf={}; Object.keys(wsBars||{}).forEach(w=>(wsBars[w]||[]).forEach(b=>wsOf[b.id]=w));
             const missing=prod.filter(bid=>!in730.has(bid)&&!in24.has(bid)&&!wsOf[bid]);
             if(missing.length){
-                /* v466: فاتورة زبون خرجت سبيكتها — يُسمح بتعديل الأجرة/الثمن فقط (الوزن والعيار مقفلان) */
+                /* v468: فاتورة زبون خرجت سبيكتها — يُسمح بتعديل الأجرة/الثمن فقط (الوزن والعيار مقفلان) */
                 if(r.mode==='customer'){
                     if(!confirm('ℹ️ سبيكة هذه الفاتورة خرجت من المخزون.\n\nيمكنك تعديل الأجرة (الثمن) فقط — الوزن والعيار مقفلان حتى لا يفسد الحساب.\n\nمتابعة؟'))return;
                     window._rafFeeOnly=true;
@@ -1450,7 +1450,7 @@ window.editRafInv=(id)=>{
     _showRafEditBanner();
     toast('✏️ عدّل ثم احفظ','info');
 };
-/* v466: قفل الوزن والعيار (تعديل الأجرة فقط) */
+/* v468: قفل الوزن والعيار (تعديل الأجرة فقط) */
 window._rafLockRows=function(on){
     document.querySelectorAll('[id^="rafW_"],[id^="rafK_"]').forEach(el=>{
         if(on){el.readOnly=true;el.style.opacity='.55';el.title='مقفل — السبيكة خرجت من المخزون';}
@@ -3163,7 +3163,9 @@ const XFER_FEE_SENDERS = {
     'صلاح':         { sender:false, recipient:true }
 };
 function _xNorm(n){ return (n||'').trim().replace(/\s+/g,' '); }
-function xferFeeRule(name){ return XFER_FEE_SENDERS[_xNorm(name)]||null; }
+/* v468: كل الزبائن لهم «بأجرة» — الافتراضي: أجرة المستلِم فقط (مثل صلاح). عبد الله شلف يبقى استثناءً بأجرة المُحوِّل أيضاً */
+const XFER_FEE_DEFAULT={ sender:false, recipient:true };
+function xferFeeRule(name){ return XFER_FEE_SENDERS[_xNorm(name)]||XFER_FEE_DEFAULT; }
 let _xferWithFee=false;
 let _xferConvFee=false;   /* أجرة التحويل النوعي 24→730 على نفس الزبون */
 window.setConvFee=function(v){

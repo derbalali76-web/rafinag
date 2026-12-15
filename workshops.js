@@ -94,6 +94,7 @@ window.wsDelBar = function(id){
    يمكن إضافة عدة أجزاء. المجموع المعروض ثابت (ما دخل المخزون) ولا ينقص إن تصرّفت فيه.
    عند حفظ الحساب يُضاف للمخزون الفرق فقط: السلعة الواجدة − مجموع الأجزاء. ═══ */
 window.wsProvisionalAdd = function(){
+    if(typeof _sessionRole!=='undefined'&&_sessionRole&&_sessionRole!=='admin')return toast('إدخال الجزء للمخزون للمسؤول فقط','error');
     const mfg=parseFloat(document.getElementById('wsMfg')?.value)||0;
     if(mfg<=0)return toast('اكتب وزن الجزء أولاً','error');
     const dt=new Date().toLocaleDateString('fr-FR');
