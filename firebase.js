@@ -1,4 +1,4 @@
-window.FB_JS_VER='v468';
+window.FB_JS_VER='v469';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -100,7 +100,7 @@ function _updSyncIndicator(){
         f.textContent=txt;f.style.color=clr;
     }
 }
-/* v468: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
+/* v469: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
    (القواعد تمنع إعادة كتابته) — نُسقطه من قائمة «غير محفوظ» بدل أن يعلق للأبد. */
 function _fbHealDenied(eid,e){
     try{
@@ -1327,7 +1327,27 @@ function _reproject(){
         wsBars:{workshop1:[],workshop2:[]},wsSessions:{workshop1:[],workshop2:[]},wsRotor:{workshop1:[],workshop2:[]},wsProv:{},wsProvParts:{},
         wsWorkerBars:{workshop1:[],workshop2:[]},wsWorkerSessions:{workshop1:[],workshop2:[]}
     };
-    live.forEach(evt=>_applyEvt(st,evt));
+    /* v469: لقطة رصيد الزبون بعد كل عملية (للبوابة: «رصيدك حتى هذا السطر»).
+       _bal = رصيده بعد الحدث، _seq = ترتيب الحدث، _bal0 = قبله (لأسطر التصحيح فقط). */
+    const _nrm=x=>(x||'').trim().replace(/\s+/g,' ');
+    const _balOf=c=>{ const k=_nrm(c), b={din:0,g24:0,g730:0,usd:0};
+        for(const x of st.debts){ if(_nrm(x.c)!==k)continue;
+            if(x.type==='دينار')b.din+=x.a||0; else if(x.type==='ذهب 24')b.g24+=x.a||0;
+            else if(x.type==='ذهب 730')b.g730+=x.a||0; else if(x.type==='دولار')b.usd+=x.a||0; }
+        return b; };
+    live.forEach((evt,_si)=>{
+        const n0=st.ops.length;
+        const _dp=evt.display||{};
+        const _fx=(_dp.op&&_dp.op.t==='تصحيح فاتورة')?_balOf(_dp.op.c):null;
+        _applyEvt(st,evt);
+        const _done={};
+        for(let i=n0;i<st.ops.length;i++){
+            const o=st.ops[i]; if(!o||!o.c)continue;
+            const k=_nrm(o.c);
+            o._bal=_done[k]||(_done[k]=_balOf(o.c)); o._seq=_si;
+            if(_fx&&o.t==='تصحيح فاتورة')o._bal0=_fx;
+        }
+    });
 
     B=st.B;
     g730=st.g730;g24=st.g24;
@@ -2179,6 +2199,29 @@ function _custStatement(name){
     const _bal=tp=>(typeof debts!=='undefined'?debts:[]).filter(d=>_portalNorm(d.c)===key&&d.type===tp).reduce((s,d)=>s+(d.a||0),0);
     const bal={din:_bal('دينار'),g24:_bal('ذهب 24'),g730:_bal('ذهب 730'),usd:_bal('دولار')};
     const _raw=(typeof ops!=='undefined'?ops:[]).filter(o=>_portalNorm(o.c)===key);
+    /* رصيد حتى السطر: لقطة _bal + فروق التصحيحات المدموجة (تُعتبر من تاريخ الفاتورة الأصلية) */
+    const _FIXT='تصحيح فاتورة', _kOf=o=>o?(o.rid?('r:'+o.rid):(o.iid?('i:'+o.iid):'')):'';
+    const _fixAdj=[];
+    try{
+        const _origSeq={};
+        _raw.forEach(o=>{ const k=_kOf(o); if(k&&o.t!==_FIXT&&o._seq!=null&&(_origSeq[k]==null||o._seq<_origSeq[k]))_origSeq[k]=o._seq; });
+        _raw.forEach(o=>{ const k=_kOf(o);
+            if(o.t===_FIXT&&k&&_origSeq[k]!=null&&o._bal&&o._bal0&&o._seq!=null)
+                _fixAdj.push({from:_origSeq[k],to:o._seq,d:{din:o._bal.din-o._bal0.din,g24:o._bal.g24-o._bal0.g24,g730:o._bal.g730-o._bal0.g730,usd:o._bal.usd-o._bal0.usd}});
+        });
+    }catch(e){}
+    const _rowBal=o=>{
+        if(!o||!o._bal||o._seq==null)return null;
+        const b={...o._bal};
+        _fixAdj.forEach(f=>{ if(o._seq>=f.from&&o._seq<f.to){ b.din+=f.d.din; b.g24+=f.d.g24; b.g730+=f.d.g730; b.usd+=f.d.usd; } });
+        const r={};
+        if(Math.abs(b.din)>0.5)r.din=Math.round(b.din);
+        if(Math.abs(b.g24)>0.001)r.g24=Math.round(b.g24*1000)/1000;
+        if(Math.abs(b.g730)>0.001)r.g730=Math.round(b.g730*1000)/1000;
+        if(Math.abs(b.usd)>0.005)r.usd=Math.round(b.usd*100)/100;
+        if(!Object.keys(r).length)r.z=1;   /* صافٍ — Firebase يُسقط الكائن الفارغ */
+        return r;
+    };
     const mine=(typeof window._mergeFixOps==='function'?window._mergeFixOps(_raw):_raw).slice(0,100);
     const rows=mine.map(o=>{
         const _isFix=(o.t==='تصحيح فاتورة');
@@ -2195,6 +2238,7 @@ function _custStatement(name){
         const _dp=(typeof window._opDateParts==='function')?window._opDateParts(o):{d:o.dt||'',t:''};
         const row={dt:o.dt||'',d:_dp.d,tm:_dp.t,label,gv,dv,clr,details:(details||[]).slice(0,8)};
         if(o._fixed)row.fix=1;
+        { const _b=_rowBal(o); if(_b)row.b=_b; }
         if((o.m||'').indexOf('ذهب')===0&&!_isFix)row.u=(o.m||'').replace('ذهب','').trim();
         if(inv)row.inv=inv.replace(/[.#$\[\]\/]/g,'_');
         return row;
