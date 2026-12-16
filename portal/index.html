@@ -73,6 +73,18 @@ body{padding:0;max-width:680px;margin:0 auto}
 #invTop{position:fixed;top:0;left:0;right:0;height:54px;background:#fff;z-index:1;box-shadow:0 1px 6px rgba(0,0,0,.08)}
 #invSizer{margin-top:54px}
 .foot{text-align:center;color:var(--t3);font-size:.62rem;padding:1.2rem 0 1.6rem}
+/* رصيد حتى السطر (نقرتان) */
+.wrap tbody tr{user-select:none;-webkit-user-select:none}
+tr.selrow td{background:rgba(217,119,6,.14)!important}
+#balSheet{position:fixed;inset:0;z-index:40;display:none;background:rgba(0,0,0,.38);align-items:flex-end;justify-content:center}
+#balSheet .bx{width:100%;max-width:680px;background:var(--card);border-radius:18px 18px 0 0;padding:1rem 1rem 1.4rem;box-shadow:0 -10px 30px rgba(0,0,0,.18);animation:bsUp .18s ease-out}
+@keyframes bsUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+#balSheet .hdl{width:42px;height:4px;border-radius:4px;background:var(--border);margin:0 auto .7rem}
+#balSheet h3{margin:0;font-size:.95rem;color:var(--g600);text-align:center}
+#balSheet .at{text-align:center;font-size:.7rem;color:var(--t3);font-weight:700;margin:.25rem 0 .8rem}
+#balSheet .cards{margin-bottom:.5rem}
+#balSheet .cl{width:100%;padding:.6rem;border:none;border-radius:11px;background:var(--card2);color:var(--t2);font-weight:900;font-family:inherit;font-size:.85rem;cursor:pointer}
+.hint2{text-align:center;font-size:.62rem;color:var(--t3);font-weight:700;margin:-.3rem 0 .6rem}
 </style>
 </head>
 <body>
@@ -102,10 +114,16 @@ body{padding:0;max-width:680px;margin:0 auto}
     <div id="offlineBanner" class="banner">⚠️ غير متصل — تعرض آخر بيانات محفوظة</div>
     <div id="cards" class="cards"></div>
     <div class="sec-title">📒 سجل المعاملات</div>
+    <div class="hint2" id="balHint" style="display:none">👆👆 انقر مرتين على أي سطر لترى رصيدك حتى ذلك السطر</div>
     <div id="body"></div>
     <div class="foot">آخر تحديث: <span id="updAt">—</span></div>
   </div>
 </div>
+
+<div id="balSheet" onclick="if(event.target===this)closeBal()"><div class="bx">
+  <div class="hdl"></div><h3>📍 رصيدك حتى هذا السطر</h3><div class="at" id="balAt"></div>
+  <div id="balCards" class="cards"></div>
+  <button class="cl" onclick="closeBal()">إغلاق</button></div></div>
 
 <div id="invView"><div id="invTop"></div><button class="x" onclick="closeInv()">✕ إغلاق</button>
   <div id="invSizer"><div id="invScale"><div id="invBody" dir="rtl"></div></div></div>
@@ -173,6 +191,18 @@ function _start(){
     if(v){ try{localStorage.setItem(_cacheKey(),JSON.stringify(v));}catch(e){} render(v); }
     else { render({name:'',bal:{},rows:[]}); }
   },err=>{
+    /* رُفض الوصول (تغيّرت كلمة السر فأُبطل الحساب القديم) ← اخرج واطلب الدخول بالجديدة */
+    if(err&&/permission/i.test(String(err.code||err.message||''))){
+      try{ if(_ref&&_cb)_ref.off('value',_cb); }catch(e){}
+      try{ localStorage.removeItem(_cacheKey()); }catch(e){}
+      _auth.signOut().finally(()=>{
+        document.getElementById('appView').style.display='none';
+        document.getElementById('loginView').style.display='block';
+        try{ document.getElementById('phone').value=_phone; }catch(e){}
+        showErr('تغيّرت كلمة السر — ادخل بكلمة السر الجديدة');
+      });
+      return;
+    }
     document.getElementById('offlineBanner').style.display='block';
   });
 }
@@ -181,33 +211,39 @@ function lbl(v){ return v>0.001?'مطلوب منك':(v<-0.001?'لك':'مُسوّ
 function clrV(v){ return v>0.001?'var(--rd)':(v<-0.001?'var(--gr)':'var(--t3)'); }
 const ROWCLR={acc:'var(--g600)',red:'var(--rd)',green:'var(--gr)'};
 
+function _card(ti,v,unit,dec){ return `<div class="bcard"><div class="ti">${ti}</div>
+    <div class="vv" style="color:${clrV(v)}"><span class="num">${fmt(Math.abs(v),dec)}</span> <span style="font-size:.72rem">${unit}</span></div>
+    <div class="ll" style="color:${clrV(v)}">${lbl(v)}</div></div>`; }
+/* بطاقات الأرصدة — الصفرية تُخفى */
+function _balCards(bal){
+  const nz=v=>Math.abs(Number(v)||0)>0.001; let ch='';
+  if(nz(bal.din))ch+=_card('الرصيد (دينار)',bal.din,'دج',0);
+  if(nz(bal.g24))ch+=_card('ذهب 24',bal.g24,'غ',2);
+  if(nz(bal.g730))ch+=_card('ذهب 730',bal.g730,'غ',2);
+  if(nz(bal.usd))ch+=_card('دولار',bal.usd,'$',0);
+  return ch;
+}
+let _rows=[];
 function render(d){
   d=d||{}; const bal=d.bal||{};
   document.getElementById('custName').textContent=d.name||'حسابي';
   /* بطاقات الرصيد */
-  const card=(ti,v,unit,dec)=>`<div class="bcard"><div class="ti">${ti}</div>
-    <div class="vv" style="color:${clrV(v)}"><span class="num">${fmt(Math.abs(v),dec)}</span> <span style="font-size:.72rem">${unit}</span></div>
-    <div class="ll" style="color:${clrV(v)}">${lbl(v)}</div></div>`;
-  /* لا تظهر بطاقة الرصيد الصفري */
-  const nz=v=>Math.abs(Number(v)||0)>0.001;
-  let ch='';
-  if(nz(bal.din))ch+=card('الرصيد (دينار)',bal.din,'دج',0);
-  if(nz(bal.g24))ch+=card('ذهب 24',bal.g24,'غ',2);
-  if(nz(bal.g730))ch+=card('ذهب 730',bal.g730,'غ',2);
-  if(nz(bal.usd))ch+=card('دولار',bal.usd,'$',0);
+  /* بطاقات الرصيد — لا تظهر الصفرية */
+  let ch=_balCards(bal);
   if(!ch)ch='<div class="bcard" style="grid-column:1/-1"><div class="ll" style="color:var(--gr);font-size:.85rem">✅ حسابك صافٍ — لا أرصدة مستحقة</div></div>';
   document.getElementById('cards').innerHTML=ch;
   /* السجل */
-  const rows=d.rows||[];
+  const rows=d.rows||[]; _rows=rows;
   const body=document.getElementById('body');
+  { const h=document.getElementById('balHint'); if(h)h.style.display=rows.some(r=>r.b)?'block':'none'; }
   if(!rows.length){ body.innerHTML='<div class="empty">لا توجد معاملات بعد.</div>'; }
   else{
     body.innerHTML=`<table><thead><tr><th style="width:62px">التاريخ</th><th>النوع والتفاصيل</th><th style="width:21%">الذهب</th><th style="width:21%">المبلغ</th></tr></thead><tbody>`+
-      rows.map(r=>{
+      rows.map((r,_ri)=>{
         const c=ROWCLR[r.clr]||'var(--g600)';
         const det=(r.details&&r.details.length)?`<div class="det">${r.details.map(x=>nums(esc(x))).join('<br>')}</div>`:'';
         const iv=r.inv?String(r.inv).replace(/[^A-Za-z0-9_-]/g,''):'';
-        return `<tr${iv?` class="invrow" onclick="openInv('${iv}')"`:''}>
+        return `<tr data-i="${_ri}"${iv?` class="invrow" data-inv="${iv}"`:''} onclick="rowTap(this)">
           <td class="dtc">${r.d?`<div class="dd">${esc(r.d)}</div>${r.tm?`<div class="tt">${esc(r.tm)}</div>`:''}`:esc(r.dt||'')}${iv?'<div class="eye">👁 الفاتورة</div>':''}</td>
           <td><span class="pill">${esc(r.label||'—')}</span>${r.fix?'<div class="fixn">✏️ تصحيح فاتورة</div>':''}${det}</td>
           <td class="mono" style="font-weight:800;color:${c}">${nums(esc(r.gv||'—'))}${r.u?`<div class="unitn">${esc(r.u)}</div>`:''}</td>
@@ -303,6 +339,24 @@ async function openInv(key){
   }catch(e){ if(!html){ b.innerHTML='<div style="text-align:center;padding:2rem;color:#dc2626;font-weight:800">تعذّر التحميل — تحقّق من الاتصال</div>'; b._natW=0; } }
   requestAnimationFrame(_fitInv); setTimeout(()=>{b._natW=0;_fitInv();},400); setTimeout(()=>{b._natW=0;_fitInv();},1000);
 }
+/* نقرة واحدة = الفاتورة (إن وُجدت) · نقرتان = الرصيد حتى هذا السطر */
+let _tapT=null,_tapEl=null;
+function rowTap(tr){
+  if(_tapEl===tr&&_tapT){ clearTimeout(_tapT); _tapT=null; _tapEl=null; showBalAt(+tr.dataset.i,tr); return; }
+  clearTimeout(_tapT); _tapEl=tr;
+  _tapT=setTimeout(()=>{ _tapT=null; _tapEl=null; if(tr.dataset.inv)openInv(tr.dataset.inv); },300);
+}
+function showBalAt(i,tr){
+  const r=_rows[i]; if(!r)return;
+  if(!r.b){ alert('الرصيد حتى هذا السطر غير متوفر بعد — يُحدَّث قريباً'); return; }
+  document.querySelectorAll('tr.selrow').forEach(x=>x.classList.remove('selrow'));
+  if(tr)tr.classList.add('selrow');
+  document.getElementById('balAt').innerHTML='بعد: <b>'+esc(r.label||'')+'</b> · <span class="num">'+esc(r.d||r.dt||'')+'</span>'+(r.tm?' <span class="num">'+esc(r.tm)+'</span>':'');
+  const ch=_balCards(r.b);
+  document.getElementById('balCards').innerHTML=ch||'<div class="bcard" style="grid-column:1/-1"><div class="ll" style="color:var(--gr);font-size:.85rem">✅ كان حسابك صافياً — لا أرصدة</div></div>';
+  document.getElementById('balSheet').style.display='flex';
+}
+function closeBal(){ document.getElementById('balSheet').style.display='none'; document.querySelectorAll('tr.selrow').forEach(x=>x.classList.remove('selrow')); }
 function closeInv(){ document.getElementById('invView').style.display='none'; }
 window.addEventListener('resize',()=>{ if(document.getElementById('invView').style.display==='block')_fitInv(); });
 window.addEventListener('popstate',closeInv);
