@@ -1,4 +1,4 @@
-window.FB_JS_VER='v473';
+window.FB_JS_VER='v474';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -100,7 +100,7 @@ function _updSyncIndicator(){
         f.textContent=txt;f.style.color=clr;
     }
 }
-/* v473: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
+/* v474: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
    (القواعد تمنع إعادة كتابته) — نُسقطه من قائمة «غير محفوظ» بدل أن يعلق للأبد. */
 function _fbHealDenied(eid,e){
     try{
@@ -1327,7 +1327,7 @@ function _reproject(){
         wsBars:{workshop1:[],workshop2:[]},wsSessions:{workshop1:[],workshop2:[]},wsRotor:{workshop1:[],workshop2:[]},wsProv:{},wsProvParts:{},
         wsWorkerBars:{workshop1:[],workshop2:[]},wsWorkerSessions:{workshop1:[],workshop2:[]}
     };
-    /* v473: لقطة رصيد الزبون بعد كل عملية (للبوابة: «رصيدك حتى هذا السطر»).
+    /* v474: لقطة رصيد الزبون بعد كل عملية (للبوابة: «رصيدك حتى هذا السطر»).
        _bal = رصيده بعد الحدث، _seq = ترتيب الحدث، _bal0 = قبله (لأسطر التصحيح فقط). */
     const _nrm=x=>(x||'').trim().replace(/\s+/g,' ');
     const _balOf=c=>{ const k=_nrm(c), b={din:0,g24:0,g730:0,usd:0};
@@ -1348,6 +1348,12 @@ function _reproject(){
             if(_fx&&o.t==='تصحيح فاتورة')o._bal0=_fx;
         }
     });
+
+    /* v474: التطبيق يعمل برقمين بعد الفاصلة — تُقرَّب الأرصدة النهائية (الزبائن + الصندوق)
+       بعد الحساب الكامل. العمليات نفسها لا تُمسّ، والفرق دائماً أقل من 0.005. */
+    const _r2=v=>{ const n=+v||0; const r=Math.round(n*100)/100; return Math.abs(r)<0.005?0:r; };
+    try{ st.debts.forEach(x=>{ if(x)x.a=_r2(x.a); }); }catch(e){}
+    try{ Object.keys(st.B).forEach(k=>{ if(typeof st.B[k]==='number')st.B[k]=_r2(st.B[k]); }); }catch(e){}
 
     B=st.B;
     g730=st.g730;g24=st.g24;
@@ -1516,7 +1522,7 @@ window._mergeRemoteEvents=function(data){
     return added;
 };
 
-/* ═══ v473: تدقيق خفيف بدل التحميل الكامل ═══
+/* ═══ v474: تدقيق خفيف بدل التحميل الكامل ═══
    يجلب مفاتيح الأحداث فقط (REST shallow=true: معرّفات بلا محتوى — بضع مئات ك.ب بدل ~28 م.ب)،
    يقارنها بالمحلي، ثم يجلب الناقص حدثاً حدثاً، ويرفع المحلي غير الموجود في السحابة
    (نفس المزامنة العكسية التي كان يقوم بها التحميل الكامل). */
@@ -1568,7 +1574,7 @@ function _forceFullSyncReal(){
     try{ _cleanFbJunk(); }catch(e){}
     try{
         const kill=[];
-        for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('firebase')>=0)kill.push(k);   /* v473: لا نحذف كاش الصور — كان يعيد تنزيلها */ }
+        for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('firebase')>=0)kill.push(k);   /* v474: لا نحذف كاش الصور — كان يعيد تنزيلها */ }
         kill.forEach(k=>{try{localStorage.removeItem(k);}catch(_){}});
     }catch(e){}
     if(typeof toast==='function')toast('⏳ جارٍ جلب كل البيانات…','info');
@@ -1760,7 +1766,7 @@ function _fbInitialLoadCore(){
     let _fullReload=true;
     try{
         const _lastFull=+(localStorage.getItem('gp_fullsync_'+(_currentUser||''))||0);
-        /* v473: الضمان الدوري لم يعد تحميلاً كاملاً (~28 م.ب لكل جهاز يومياً = أكبر تكلفة).
+        /* v474: الضمان الدوري لم يعد تحميلاً كاملاً (~28 م.ب لكل جهاز يومياً = أكبر تكلفة).
            صار «تدقيقاً خفيفاً»: قائمة مفاتيح الأحداث فقط (shallow ≈ 1٪ من الحجم) ثم جلب
            الناقص وحده. التحميل الكامل يبقى فقط لجهاز فارغ/ناقص. */
         if(_lastLocalTs>0){ _fullReload=false; if((Date.now()-_lastFull)>=_fullEveryMs)window._auditDue=true; }
