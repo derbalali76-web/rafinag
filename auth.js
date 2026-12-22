@@ -66,7 +66,7 @@ window._silentReauth=async function(){
         const code=(e&&e.code)||String(e);
         console.warn('[GoldPro] فشل إعادة الدخول الصامت:',code);
         window._reauthErr=code;
-        /* v470: كلمة السر تغيّرت (أو الحساب حُذف/عُطّل) — الجلسة لن تعود وحدها.
+        /* v471: كلمة السر تغيّرت (أو الحساب حُذف/عُطّل) — الجلسة لن تعود وحدها.
            العمليات محفوظة في صندوق الصادر على الهاتف وتُرفع بعد الدخول من جديد. */
         if(/wrong-password|invalid-credential|invalid-login|user-not-found|user-disabled/.test(code)&&!window._reauthWarned){
             window._reauthWarned=true;
