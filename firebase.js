@@ -1,4 +1,4 @@
-window.FB_JS_VER='v469';
+window.FB_JS_VER='v470';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -100,7 +100,7 @@ function _updSyncIndicator(){
         f.textContent=txt;f.style.color=clr;
     }
 }
-/* v469: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
+/* v470: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
    (القواعد تمنع إعادة كتابته) — نُسقطه من قائمة «غير محفوظ» بدل أن يعلق للأبد. */
 function _fbHealDenied(eid,e){
     try{
@@ -1327,7 +1327,7 @@ function _reproject(){
         wsBars:{workshop1:[],workshop2:[]},wsSessions:{workshop1:[],workshop2:[]},wsRotor:{workshop1:[],workshop2:[]},wsProv:{},wsProvParts:{},
         wsWorkerBars:{workshop1:[],workshop2:[]},wsWorkerSessions:{workshop1:[],workshop2:[]}
     };
-    /* v469: لقطة رصيد الزبون بعد كل عملية (للبوابة: «رصيدك حتى هذا السطر»).
+    /* v470: لقطة رصيد الزبون بعد كل عملية (للبوابة: «رصيدك حتى هذا السطر»).
        _bal = رصيده بعد الحدث، _seq = ترتيب الحدث، _bal0 = قبله (لأسطر التصحيح فقط). */
     const _nrm=x=>(x||'').trim().replace(/\s+/g,' ');
     const _balOf=c=>{ const k=_nrm(c), b={din:0,g24:0,g730:0,usd:0};
@@ -1516,14 +1516,59 @@ window._mergeRemoteEvents=function(data){
     return added;
 };
 
-window.forceFullSync=function(){
+/* ═══ v470: تدقيق خفيف بدل التحميل الكامل ═══
+   يجلب مفاتيح الأحداث فقط (REST shallow=true: معرّفات بلا محتوى — بضع مئات ك.ب بدل ~28 م.ب)،
+   يقارنها بالمحلي، ثم يجلب الناقص حدثاً حدثاً، ويرفع المحلي غير الموجود في السحابة
+   (نفس المزامنة العكسية التي كان يقوم بها التحميل الكامل). */
+window._shallowAudit=async function(manual){
+    if(!_baseRef||!navigator.onLine)return false;
+    const u=_auth&&_auth.currentUser; if(!u)return false;
+    let keys;
+    try{
+        const tok=await u.getIdToken();
+        const r=await fetch(_baseRef.toString()+'/events.json?shallow=true&auth='+encodeURIComponent(tok));
+        if(!r.ok)return false;
+        keys=Object.keys((await r.json())||{});
+    }catch(e){ return false; }
+    if(!keys.length)return false;
+    const local=new Set(_allEvents.map(e=>e&&e.id).filter(Boolean));
+    const remote=new Set(keys);
+    const missing=keys.filter(k=>!local.has(k));
+    /* ناقص كثير جداً (جهاز متأخر جداً) — التحميل الكامل أرخص من آلاف الطلبات */
+    if(missing.length>400){ if(manual)return false; _forceFullSyncReal(); return true; }
+    let got=0;
+    for(let i=0;i<missing.length;i+=25){
+        const part=missing.slice(i,i+25);
+        const vals=await Promise.all(part.map(id=>_baseRef.child('events/'+id).once('value').then(s=>s.val()).catch(()=>null)));
+        vals.forEach(e=>{ if(e&&e.id&&!local.has(e.id)){ _allEvents.push(e); local.add(e.id); try{_seenIds&&_seenIds.add(e.id);}catch(_){} got++; } });
+    }
+    /* المزامنة العكسية: محلي غير موجود في السحابة → يُرفع (للأدمين/العامل فقط) */
+    let up=0;
+    if(window._roleLock!=='customer'){
+        const _adm=(_currentUser==='admin'&&!window._roleLock);
+        _allEvents.forEach(e=>{ if(e&&e.id&&!remote.has(e.id)&&(_adm||String(e.type||'').indexOf('WS_W')===0)){ _fbSetEvent(e); up++; } });
+    }
+    try{ localStorage.setItem('gp_fullsync_'+(_currentUser||''),String(Date.now())); }catch(e){}
+    if(got){ _lsSaveEvents(); _reproject(); }
+    console.log('[GoldPro] تدقيق خفيف:',keys.length,'في السحابة ·',got,'جُلب ·',up,'رُفع');
+    if(manual&&typeof toast==='function')toast('✅ البيانات مطابقة للسحابة'+(got?' — جُلب '+got+' قيد ناقص':'')+(up?' — رُفع '+up:''),'success');
+    return true;
+};
+window.forceFullSync=async function(){
+    if(!_baseRef){ if(typeof toast==='function')toast('لا اتصال بقاعدة البيانات','error'); return; }
+    if(!navigator.onLine){ if(typeof toast==='function')toast('التحديث يحتاج اتصالاً بالإنترنت','error'); return; }
+    if(typeof toast==='function')toast('⏳ جارٍ مطابقة البيانات مع السحابة…','info');
+    let ok=false; try{ ok=await _shallowAudit(true); }catch(e){}
+    if(!ok)_forceFullSyncReal();
+};
+function _forceFullSyncReal(){
     if(!_baseRef){ if(typeof toast==='function')toast('لا اتصال بقاعدة البيانات','error'); return; }
     if(!navigator.onLine){ if(typeof toast==='function')toast('التحديث يحتاج اتصالاً بالإنترنت','error'); return; }
     /* تنظيف عميق أولاً: احذف كل مؤقتات Firebase المتراكمة لتحرير المساحة */
     try{ _cleanFbJunk(); }catch(e){}
     try{
         const kill=[];
-        for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&(k.indexOf('firebase')>=0||k.indexOf('gp_ph_')>=0))kill.push(k); }
+        for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('firebase')>=0)kill.push(k);   /* v470: لا نحذف كاش الصور — كان يعيد تنزيلها */ }
         kill.forEach(k=>{try{localStorage.removeItem(k);}catch(_){}});
     }catch(e){}
     if(typeof toast==='function')toast('⏳ جارٍ جلب كل البيانات…','info');
@@ -1715,7 +1760,10 @@ function _fbInitialLoadCore(){
     let _fullReload=true;
     try{
         const _lastFull=+(localStorage.getItem('gp_fullsync_'+(_currentUser||''))||0);
-        if(_lastLocalTs>0 && (Date.now()-_lastFull)<_fullEveryMs)_fullReload=false;
+        /* v470: الضمان الدوري لم يعد تحميلاً كاملاً (~28 م.ب لكل جهاز يومياً = أكبر تكلفة).
+           صار «تدقيقاً خفيفاً»: قائمة مفاتيح الأحداث فقط (shallow ≈ 1٪ من الحجم) ثم جلب
+           الناقص وحده. التحميل الكامل يبقى فقط لجهاز فارغ/ناقص. */
+        if(_lastLocalTs>0){ _fullReload=false; if((Date.now()-_lastFull)>=_fullEveryMs)window._auditDue=true; }
     }catch(e){}
     /* ضمان الأرشيف الكامل: إن لم يُجلب أرشيف هذا المستخدم كاملاً بنجاح من قبل
        (جهاز جديد، تخزين مُسح، أو عامل لم يُحمّل أرشيفه)، أجبر التحميل الكامل مرة.
@@ -1916,6 +1964,7 @@ try{
 function _startFbSync(){
     if(_fbListening)return;
     _fbListening=true;
+    if(window._auditDue){ window._auditDue=false; setTimeout(()=>{ try{_shallowAudit(false);}catch(e){} },20000); }
     const _isCust=(window._roleLock==='customer');
     /* كل الأدوار: استمع فقط للأحداث الأحدث من آخر ما عندنا — كي لا يُطلق child_added
        لكل الأحداث القديمة عند الاتصال (يُبطل توفير التحميل التزايدي).
