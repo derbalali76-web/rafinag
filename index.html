@@ -75,7 +75,7 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=471">
+    <link rel="stylesheet" href="style.css?v=472">
     <script>
     /* منع وميض نافذة الدخول: إن كانت الجلسة محفوظة، نخفيها قبل أول رسم */
     (function(){try{
@@ -117,7 +117,7 @@
       .inv-akhd-input{font-size:.9rem!important;width:100%!important;box-sizing:border-box}
       .inv-tbl th button{padding:0 .2rem!important;font-size:.6rem!important}
     }
-    /* v471: أزرار الرأس في سطر واحد */
+    /* v472: أزرار الرأس في سطر واحد */
     .hdr-right{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:.3rem!important;min-width:0}
     .hdr-right>*{flex:0 0 auto}
     #syncIndicator{font-size:.9rem!important;line-height:1}
@@ -1360,14 +1360,14 @@
 
 
 <!-- ═══ ملفات JS ═══ -->
-<script src="firebase.js?v=471"></script>
-<script src="app.js?v=471"></script>
-<script src="assistant.js?v=471"></script>
-<script src="inventory.js?v=471"></script>
-<script src="invoice.js?v=471"></script>
-<script src="raffinage.js?v=471"></script>
-<script src="workshops.js?v=471"></script>
-<script src="auth.js?v=471"></script>
+<script src="firebase.js?v=472"></script>
+<script src="app.js?v=472"></script>
+<script src="assistant.js?v=472"></script>
+<script src="inventory.js?v=472"></script>
+<script src="invoice.js?v=472"></script>
+<script src="raffinage.js?v=472"></script>
+<script src="workshops.js?v=472"></script>
+<script src="auth.js?v=472"></script>
 
 
 
@@ -1786,29 +1786,7 @@ function _wipe(){
     try{ window.close(); }catch(x){}
     /* document.open() يمسح الصفحة فوراً بشكل مضمون في كل متصفح */
     document.open();
-    document.write('<!doctype html><html><head><meta charset="utf-8"><title> </title></head><body style="margin:0;background:#fff">
-<script>
-/* تحديث ذاتي: نسخة جديدة تُفعَّل ← يعيد التطبيق تشغيل نفسه (بانتظار خمولك إن كنت تكتب) */
-(function(){
-    if(!('serviceWorker' in navigator))return;
-    let done=false;
-    function idle(){const a=document.activeElement;return !(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA')&&a.value);}
-    function go(){
-        if(done)return;
-        if(idle()){done=true;location.reload();}
-        else{
-            try{toast&&toast('⬇️ تحديث جديد جاهز — سيُطبَّق عند الخمول','info');}catch(e){}
-            const t=setInterval(()=>{if(idle()&&!done){done=true;clearInterval(t);location.reload();}},4000);
-        }
-    }
-    navigator.serviceWorker.addEventListener('controllerchange',go);
-    /* تحسس مبكر: افحص التحديث عند العودة للتطبيق وكل 5 دقائق */
-    function chk(){navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});}
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk();});
-    setInterval(chk,5*60*1000);
-})();
-</script>
-</body></html>');
+    document.write('<!doctype html><html><head><meta charset="utf-8"><title> </title></head><body style="margin:0;background:#fff"></body></html>');
     document.close();
 }
 
