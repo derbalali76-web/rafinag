@@ -1,4 +1,4 @@
-window.APP_JS_VER='v474';
+window.APP_JS_VER='v475';
 /* ═══════════ STATE ═══════════ */
 let B={دينار:0,'ذهب 730':0,'ذهب 24':0,دولار:0,vg730:0,vg24:0};
 let ops=[],invoices=[],debts=[],loans=[],rafInvoices=[],dollInvoices=[],dubaiInvoices=[];
@@ -792,7 +792,7 @@ function syncBal(){
     B['ذهب 24'] =g24.reduce((s,b)=>s+(b.w||0),0);
     /* المخزون 730 = مجموع (وزن × عيار ÷ 730) لكل قطعة */
     B['ذهب 730']=g730.reduce((s,b)=>s+(b.w||0)*((b.k||730)/730),0);
-    /* v474: رقمان بعد الفاصلة */
+    /* v475: رقمان بعد الفاصلة */
     B['ذهب 24']=Math.round(B['ذهب 24']*100)/100; B['ذهب 730']=Math.round(B['ذهب 730']*100)/100;
 }
 function _netBuckets(){
@@ -1396,7 +1396,7 @@ window.editRafInv=(id)=>{
             const wsOf={}; Object.keys(wsBars||{}).forEach(w=>(wsBars[w]||[]).forEach(b=>wsOf[b.id]=w));
             const missing=prod.filter(bid=>!in730.has(bid)&&!in24.has(bid)&&!wsOf[bid]);
             if(missing.length){
-                /* v474: فاتورة زبون خرجت سبيكتها — يُسمح بتعديل الأجرة/الثمن فقط (الوزن والعيار مقفلان) */
+                /* v475: فاتورة زبون خرجت سبيكتها — يُسمح بتعديل الأجرة/الثمن فقط (الوزن والعيار مقفلان) */
                 if(r.mode==='customer'){
                     if(!confirm('ℹ️ سبيكة هذه الفاتورة خرجت من المخزون.\n\nيمكنك تعديل الأجرة (الثمن) فقط — الوزن والعيار مقفلان حتى لا يفسد الحساب.\n\nمتابعة؟'))return;
                     window._rafFeeOnly=true;
@@ -1452,7 +1452,7 @@ window.editRafInv=(id)=>{
     _showRafEditBanner();
     toast('✏️ عدّل ثم احفظ','info');
 };
-/* v474: قفل الوزن والعيار (تعديل الأجرة فقط) */
+/* v475: قفل الوزن والعيار (تعديل الأجرة فقط) */
 window._rafLockRows=function(on){
     document.querySelectorAll('[id^="rafW_"],[id^="rafK_"]').forEach(el=>{
         if(on){el.readOnly=true;el.style.opacity='.55';el.title='مقفل — السبيكة خرجت من المخزون';}
@@ -2952,7 +2952,7 @@ function renderDebts(){
     /* وقت آخر معاملة لكل زبون (من سجلّ العمليات) للترتيب */
     const lastTx={};
     ops.forEach(o=>{ if(o&&o.c){ const t=o._ts||0; if(t>(lastTx[o.c]||0)) lastTx[o.c]=t; } });
-    /* v474: ما يُعرض «0,00» بعد التقريب يُعامَل صفراً (بقايا كسور مثل 0.003 غ) */
+    /* v475: ما يُعرض «0,00» بعد التقريب يُعامَل صفراً (بقايا كسور مثل 0.003 غ) */
     const fD=(v,d=0,unit='')=>{
         if(!v||Math.abs(v)<(d>0?0.5*Math.pow(10,-d):0.5))return'—';
         /* الأحمر (سالب) بلا إشارة − : اللون وحده يدل */
@@ -3043,7 +3043,7 @@ window.exportDebtsPdf=function(){
         (invoices||[]).forEach(i=>{const k=_profitMonthKey(i.dt);if(k)_allM.add(k);});
         (dubaiInvoices||[]).forEach(x=>{const k=_profitMonthKey(x.dt);if(k)_allM.add(k);});
         const keys=[..._allM].filter(k=>k!==_profitMk).sort().reverse();
-        /* v474: أُزيل قسم «أرباح الأشهر السابقة» من PDF الديون بطلب المستخدم */
+        /* v475: أُزيل قسم «أرباح الأشهر السابقة» من PDF الديون بطلب المستخدم */
         if(false)histRows=keys.map(k=>{
             const pr=_calcMonthProfit(k)||0; const col=pr>=0?'#16a34a':'#dc2626';
             return '<tr style="text-align:center"><td style="border:1px solid #ddd;padding:6px;font-weight:800;text-align:right">'+_mName(k)+'</td>'
@@ -3167,7 +3167,7 @@ const XFER_FEE_SENDERS = {
     'صلاح':         { sender:false, recipient:true }
 };
 function _xNorm(n){ return (n||'').trim().replace(/\s+/g,' '); }
-/* v474: كل الزبائن لهم «بأجرة» — الافتراضي: أجرة المستلِم فقط (مثل صلاح). عبد الله شلف يبقى استثناءً بأجرة المُحوِّل أيضاً */
+/* v475: كل الزبائن لهم «بأجرة» — الافتراضي: أجرة المستلِم فقط (مثل صلاح). عبد الله شلف يبقى استثناءً بأجرة المُحوِّل أيضاً */
 const XFER_FEE_DEFAULT={ sender:false, recipient:true };
 function xferFeeRule(name){ return XFER_FEE_SENDERS[_xNorm(name)]||XFER_FEE_DEFAULT; }
 let _xferWithFee=false;
@@ -5604,29 +5604,42 @@ window.sendLogWA=async(c)=>{
 
 /* عرض تدقيق مخزون الـ24: كل حركة بدلتاها ورصيد جارٍ */
 window.showG24Audit=function(){
+    /* v475: نفس شكل بطاقة «تدقيق السيولة» — نافذة وسط الشاشة وجدول 4 أعمدة */
     const r=(typeof g24Audit==='function')?g24Audit():{rows:[],final:0};
     let m=document.getElementById('g24AuditModal'); if(m)m.remove();
     m=document.createElement('div');m.id='g24AuditModal';
-    m.style.cssText='position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.75);display:flex;flex-direction:column;padding:0';
+    m.style.cssText='position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:1rem';
     const rowsH=r.rows.slice().reverse().map(x=>`
-        <div style="display:flex;justify-content:space-between;gap:.5rem;padding:.5rem .7rem;border-bottom:1px solid var(--border);font-size:.76rem">
-            <span style="color:var(--t2);min-width:0;flex:1"><b>${x.t}</b> ${x.c?('· '+x.c):''}<br><small style="color:var(--t3)">${x.dt}</small></span>
-            <span style="font-family:monospace;font-weight:900;color:${x.delta>=0?'var(--gr)':'var(--rd)'};white-space:nowrap">${x.delta>=0?'+':''}${fmt(x.delta,2)}</span>
-            <span style="font-family:monospace;font-weight:900;white-space:nowrap;min-width:72px;text-align:left">${fmt(x.bal,2)}</span>
-        </div>`).join('');
-    m.innerHTML=`<div style="flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;background:var(--card);padding:.7rem .9rem;border-bottom:1px solid var(--border)">
-            <strong style="font-family:Tajawal,sans-serif;color:var(--g600)">🔍 تدقيق مخزون 24 — ${r.rows.length} حركة</strong>
-            <button onclick="document.getElementById('g24AuditModal').remove()" style="border:none;background:rgba(239,68,68,.12);color:#ef4444;border-radius:8px;width:34px;height:34px;font-weight:900;cursor:pointer">✕</button>
+        <tr style="border-bottom:1px solid var(--border)">
+            <td style="padding:.3rem .45rem;font-size:.68rem;color:var(--t3);white-space:nowrap">${x.dt}</td>
+            <td style="padding:.3rem .45rem;font-size:.72rem;font-weight:800">${x.t}${x.c?(' — '+x.c):''}</td>
+            <td style="padding:.3rem .45rem;font-family:monospace;font-weight:900;letter-spacing:.5px;text-align:left;direction:ltr;color:${x.delta>=0?'var(--gr)':'var(--rd)'}">${x.delta>=0?'+':''}${fmt(x.delta,2)}</td>
+            <td style="padding:.3rem .45rem;font-family:monospace;font-weight:800;letter-spacing:.5px;text-align:left;direction:ltr;color:var(--t2)">${fmt(x.bal,2)}</td>
+        </tr>`).join('');
+    m.innerHTML=`<div style="background:var(--card);border:1.5px solid var(--border);border-radius:16px;max-width:640px;width:100%;max-height:84vh;display:flex;flex-direction:column;box-shadow:0 14px 50px rgba(0,0,0,.55);padding:1rem;font-family:Tajawal,sans-serif">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.55rem;gap:.5rem">
+            <h3 style="margin:0;font-size:.92rem;color:#d97706">🔍 تدقيق مخزون 24 — ${r.rows.length} حركة</h3>
+            <div style="display:flex;gap:.4rem;align-items:center">
+                <button onclick="_g24FixFromAudit()" title="إدخال تصحيحي: يدخل/يخرج من مخزون 24 دون المساس بأي زبون أو دين"
+                    style="border:1.5px dashed #d97706;border-radius:8px;background:rgba(217,119,6,.07);color:#d97706;padding:.3rem .7rem;font-size:.72rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🩹 تصحيح المخزون</button>
+                <button onclick="document.getElementById('g24AuditModal').remove()" style="border:none;background:rgba(239,68,68,.1);color:#ef4444;border-radius:8px;width:30px;height:30px;font-weight:900;cursor:pointer">✕</button>
+            </div>
         </div>
-        <div style="flex:0 0 auto;display:flex;justify-content:center;padding:.55rem;background:var(--card);border-bottom:1px solid var(--border)">
-            <button onclick="_g24FixFromAudit()" title="إدخال تصحيحي: يدخل/يخرج من مخزون 24 دون المساس بأي زبون أو دين"
-                style="border:1.5px dashed #d97706;border-radius:9px;background:rgba(217,119,6,.07);color:#d97706;padding:.5rem 1.1rem;font-size:.82rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🩹 تصحيح المخزون</button>
+        <div style="overflow-y:auto;flex:1">
+            <table style="width:100%;border-collapse:collapse">
+                <thead><tr style="position:sticky;top:0;background:var(--card2)">
+                    <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">التاريخ</th>
+                    <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">العملية</th>
+                    <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">Δ المخزون</th>
+                    <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">الرصيد بعده</th>
+                </tr></thead>
+                <tbody>${rowsH||'<tr><td colspan="4" style="text-align:center;padding:1rem;color:var(--t3)">لا حركات</td></tr>'}</tbody>
+            </table>
         </div>
-        <div style="flex:0 0 auto;background:linear-gradient(135deg,#1f2937,#111827);color:#fbbf24;text-align:center;padding:.6rem;font-family:monospace;font-weight:900;font-size:1.1rem">الرصيد النهائي: ${fmt(r.final,2)} غ</div>
-        <div style="flex:0 0 auto;display:flex;justify-content:space-between;padding:.4rem .7rem;background:var(--card2);font-size:.66rem;color:var(--t3);font-weight:800">
-            <span style="flex:1">العملية</span><span style="min-width:60px;text-align:center">الحركة</span><span style="min-width:72px;text-align:left">الرصيد</span>
-        </div>
-        <div style="flex:1;overflow:auto;background:var(--bg)">${rowsH||'<div style="text-align:center;padding:2rem;color:var(--t3)">لا حركات</div>'}</div>`;
+        <div style="margin-top:.55rem;text-align:center;font-weight:900;font-size:.92rem">
+            الرصيد الختامي: <span style="font-family:monospace;letter-spacing:.5px;direction:ltr;color:var(--g400)">${fmt(r.final,2)} غ</span>
+        </div></div>`;
+    m.onclick=e=>{if(e.target===m)m.remove();};
     document.body.appendChild(m);
 };
 
