@@ -108,7 +108,10 @@ tr.selrow td{background:rgba(217,119,6,.14)!important}
       <div class="brand">🪙 <span id="custName">—</span></div>
       <div class="sub">بوابة الزبون · GoldPro</div>
     </div>
-    <button class="lo" onclick="if(confirm('تسجيل الخروج من حسابك؟'))doLogout()">🚪 خروج</button>
+    <div style="display:flex;gap:.35rem;align-items:center">
+      <button class="lo" id="notifBtn" style="display:none" onclick="enableNotif(true)">🔔 الإشعارات</button>
+      <button class="lo" onclick="if(confirm('تسجيل الخروج من حسابك؟'))doLogout()">🚪 خروج</button>
+    </div>
   </div>
   <div class="wrap">
     <div id="offlineBanner" class="banner">⚠️ غير متصل — تعرض آخر بيانات محفوظة</div>
@@ -132,6 +135,7 @@ tr.selrow td{background:rgba(217,119,6,.14)!important}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
 <script>
 const CFG={
   apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -170,8 +174,58 @@ async function doLogin(){
   try{localStorage.setItem('portal_phone',phone);}catch(e){}
   _phone=phone; _start();
 }
-function doLogout(){
+/* ═══ إشعارات الزبون (FCM) ═══
+   الرمز يُحفظ في goldpro/_tokens/<الرمز> = {phone} — ودالة Firebase «sendPush» ترسل الإشعار. */
+const FCM_VAPID='BO0TOLG2VHa1hM3awaUr2d9evQYqTw-221BjpdZujy7wjVbd-C_SOpsQQLX2nS-p8_A-BhdgREWXBOjbrsEh_sk';
+function _notifSupported(){ return ('Notification' in window)&&('serviceWorker' in navigator)&&('PushManager' in window)&&typeof firebase!=='undefined'&&!!firebase.messaging; }
+function _notifBtn(state){
+  const b=document.getElementById('notifBtn'); if(!b)return;
+  if(state==='hide'){ b.style.display='none'; return; }
+  b.style.display='';
+  b.textContent=state==='on'?'🔔 مفعّلة':(state==='denied'?'🔕 محظورة':'🔔 فعّل الإشعارات');
+  b.style.opacity=state==='on'?'.65':'1';
+}
+async function enableNotif(ask){
+  if(!_phone||!_notifSupported()){ _notifBtn('hide'); return; }
+  const perm=Notification.permission;
+  if(perm==='denied'){ _notifBtn('denied'); if(ask)alert('الإشعارات محظورة لهذا الموقع.\nافتح إعدادات المتصفح ← الإشعارات ← واسمح بها لهذا الموقع.'); return; }
+  if(perm!=='granted'){
+    _notifBtn('off');
+    if(!ask)return;
+    const r=await Notification.requestPermission();
+    if(r!=='granted'){ _notifBtn(r==='denied'?'denied':'off'); return; }
+  }
+  try{
+    const reg=await navigator.serviceWorker.register('fcm-sw.js',{scope:'./fcm/'});
+    for(let i=0;i<40&&!reg.active;i++)await new Promise(r=>setTimeout(r,150));
+    let token=null,err=null;
+    for(let a=0;a<2&&!token;a++){
+      try{ token=await firebase.messaging().getToken({vapidKey:FCM_VAPID,serviceWorkerRegistration:reg}); }
+      catch(e){ err=e; await new Promise(r=>setTimeout(r,800)); }
+    }
+    if(!token)throw err||new Error('no token');
+    const k='portal_fcm_'+_phone;
+    let prev=''; try{prev=localStorage.getItem(k)||'';}catch(e){}
+    if(prev!==token||ask){
+      if(prev&&prev!==token){ try{ await _db.ref('goldpro/_tokens/'+prev).remove(); }catch(e){} }
+      await _db.ref('goldpro/_tokens/'+token).set({phone:_phone,ts:Date.now(),src:'portal'});
+      try{localStorage.setItem(k,token);}catch(e){}
+    }
+    _notifBtn('on');
+    if(ask)alert('✅ تم تفعيل الإشعارات — سيصلك إشعار عند كل فاتورة أو حركة على حسابك.');
+    /* والبوابة مفتوحة: اعرض الإشعار أيضاً */
+    try{ firebase.messaging().onMessage(p=>{ const d=(p&&p.data)||{}; reg.showNotification(d.title||'رافيناج',{body:d.body||'',icon:'./icon-192.png',dir:'rtl',lang:'ar'}); }); }catch(e){}
+  }catch(e){
+    _notifBtn('off');
+    if(ask)alert('تعذّر تفعيل الإشعارات: '+((e&&(e.code||e.message))||e));
+  }
+}
+async function doLogout(){
   try{ if(_ref&&_cb)_ref.off('value',_cb); }catch(e){}
+  /* أزل رمز الإشعارات قبل الخروج (حتى لا تصل إشعارات هذا الحساب لجهاز خرج منه) */
+  try{ const k='portal_fcm_'+_phone, t=localStorage.getItem(k);
+       if(t&&_db) await Promise.race([_db.ref('goldpro/_tokens/'+t).remove(),new Promise(r=>setTimeout(r,3000))]);
+       localStorage.removeItem(k); }catch(e){}
   try{localStorage.removeItem('portal_phone');}catch(e){}
   try{localStorage.removeItem('portal_data_'+_phone);}catch(e){}
   _auth.signOut().finally(()=>location.reload());
@@ -185,6 +239,7 @@ function _start(){
   try{ const c=JSON.parse(localStorage.getItem(_cacheKey())||'null'); if(c)render(c); }catch(e){}
   if(_ref&&_cb){try{_ref.off('value',_cb);}catch(e){}}
   _ref=_db.ref(PORTAL+'/'+_phone);
+  setTimeout(()=>{ try{ enableNotif(false); }catch(e){} },1500);
   _cb=_ref.on('value',s=>{
     const v=s.val();
     document.getElementById('offlineBanner').style.display='none';

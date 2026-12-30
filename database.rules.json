@@ -64,7 +64,11 @@
       "_tokens": {
         ".read": "auth != null && auth.token.email === 'admin@goldpro.local'",
         ".write": "(auth != null && auth.token.email === 'admin@goldpro.local') || (auth != null && auth.token.email.endsWith('@goldpro.local') && root.child('goldpro/_users').child(auth.token.email.replace('@goldpro.local', '')).exists())",
-        ".indexOn": "phone"
+        ".indexOn": "phone",
+        "$tok": {
+          ".write": "auth != null && (newData.exists() ? (root.child('goldpro/_customers/' + newData.child('phone').val()).exists() && (auth.token.email === root.child('goldpro/_custAuth/' + newData.child('phone').val()).val() || (!root.child('goldpro/_custAuth/' + newData.child('phone').val()).exists() && auth.token.email === 'c' + newData.child('phone').val() + '@goldpro.local'))) : (root.child('goldpro/_customers/' + data.child('phone').val()).exists() && (auth.token.email === root.child('goldpro/_custAuth/' + data.child('phone').val()).val() || (!root.child('goldpro/_custAuth/' + data.child('phone').val()).exists() && auth.token.email === 'c' + data.child('phone').val() + '@goldpro.local'))))",
+          ".validate": "!newData.exists() || newData.hasChild('phone')"
+        }
       },
       "_push": {
         ".read": "auth != null && auth.token.email === 'admin@goldpro.local'",

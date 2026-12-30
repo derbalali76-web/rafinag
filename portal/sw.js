@@ -1,13 +1,14 @@
 /* portal/sw.js — service worker خاص ببوابة الزبون (مستقل عن التطبيق الرئيسي).
    كاش-أولاً لقشرة البوابة (تعمل أوفلاين + قابلة للتثبيت)، والبيانات الحيّة تمرّ مباشرة.
    اسم الكاش يبدأ بـ "portal@" فلا يحذف كاش التطبيق الرئيسي ("goldpro@..."). */
-const CACHE = 'portal@goldpro-v13';
+const CACHE = 'portal@goldpro-v14';
 const ASSETS = [
   './', './index.html', './manifest.json',
   './icon-192.png', './icon-512.png', './icon-180.png',
   'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js',
   'https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js',
+  'https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js',
   'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap'
 ];
 self.addEventListener('install', e => {

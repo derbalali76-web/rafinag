@@ -66,7 +66,7 @@ window._silentReauth=async function(){
         const code=(e&&e.code)||String(e);
         console.warn('[GoldPro] فشل إعادة الدخول الصامت:',code);
         window._reauthErr=code;
-        /* v476: كلمة السر تغيّرت (أو الحساب حُذف/عُطّل) — الجلسة لن تعود وحدها.
+        /* v477: كلمة السر تغيّرت (أو الحساب حُذف/عُطّل) — الجلسة لن تعود وحدها.
            العمليات محفوظة في صندوق الصادر على الهاتف وتُرفع بعد الدخول من جديد. */
         if(/wrong-password|invalid-credential|invalid-login|user-not-found|user-disabled/.test(code)&&!window._reauthWarned){
             window._reauthWarned=true;
@@ -1188,53 +1188,32 @@ document.addEventListener('visibilitychange',()=>{
     }catch(e){}
 })();
 
+/* ═══ v477: إشعارات الزبائن — Firebase Cloud Functions (خطة Blaze) ═══
+   رموز أجهزة الزبون في goldpro/_tokens/<الرمز>={phone} (تكتبها البوابة عند «فعّل الإشعارات»).
+   الأدمن يكتب طلباً في goldpro/_push ← دالة Firebase «sendPush» (منشورة) ترسله وتحذفه. */
 window._sendCustomerPush=async function(custName,title,body){
-    return;   /* الإشعارات معطّلة — دالة OneSignal محذوفة؛ لا نكتب في _push ولا نقرأ قائمة الزبائن (توفير تنزيل) */
     try{
-        /* تطبيع عربي: الهمزات والتاء المربوطة والألف المقصورة والتشكيل والتطويل
-           — اختلاف كتابة الاسم كان يمنع العثور على رقم الزبون فلا يصله إشعار. */
+        if(_sessionRole!=='admin'||!custName||!_db)return;
+        /* منع التكرار: نفس الزبون خلال 4 ثوانٍ = إشعار واحد */
+        window._pushLast=window._pushLast||{};
+        const _k=String(custName).trim(); if(Date.now()-(window._pushLast[_k]||0)<4000)return; window._pushLast[_k]=Date.now();
         const _n=s=>(s||'').toString().trim()
-            .replace(/[\u064B-\u0652\u0670\u0640]/g,'')   /* تشكيل + تطويل */
-            .replace(/[أإآٱ]/g,'ا')
-            .replace(/ة/g,'ه')
-            .replace(/[ىي]/g,'ي')
-            .replace(/ؤ/g,'و').replace(/ئ/g,'ي')
-            .replace(/\s+/g,' ')
-            .toLowerCase();
-        let phone=null;
-        /* ابحث في الربط المحمَّل، وإن كان فارغاً حمِّله مرة */
-        if(!Object.keys(_custAccCache).length){
-            const snap=await new Promise(res=>{const t=setTimeout(()=>res(null),4000);
+            .replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه')
+            .replace(/[ىي]/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/\s+/g,' ').toLowerCase();
+        if(!Object.keys(_custAccCache||{}).length||Date.now()-(window._custAccAt||0)>10*60000){
+            const snap=await new Promise(res=>{const t=setTimeout(()=>res(null),5000);
                 _db.ref(_CUSTS_PATH).once('value',s=>{clearTimeout(t);res(s.val());},()=>{clearTimeout(t);res(null);});});
-            if(snap)_custAccCache=snap;
+            if(snap){ _custAccCache=snap; window._custAccAt=Date.now(); }
         }
-        Object.keys(_custAccCache).forEach(ph=>{
-            if(_n(_custAccCache[ph].name)===_n(custName))phone=ph;
-        });
-        if(!phone){
-            /* زبون غير مربوط بحساب/هاتف — الإشعار يحتاج ربطاً */
-            if(_sessionRole==='admin'&&typeof toast==='function')
-                toast('🔕 «'+custName+'» غير مربوط بحساب زبون — لن يصله إشعار حتى يُنشئ حسابه ويفعّل الإشعارات','info');
-            return;
-        }
-        await _db.ref('goldpro/_push').push({phone,title:title||'GoldPro',body:body||'لديك فاتورة جديدة',ts:Date.now()});
-        /* تحقّق صادق: هل لهذا الزبون جهاز مسجَّل فعلاً؟ (المسؤول وحده يقرأ _tokens) */
-        if(_sessionRole==='admin'&&typeof toast==='function'){
-            let _cnt=null;
-            try{
-                const ts=await _db.ref('goldpro/_tokens').orderByChild('phone').equalTo(String(phone)).get();
-                _cnt=ts.exists()?Object.keys(ts.val()).length:0;
-            }catch(e){}
-            if(_cnt===0)
-                toast('🔕 «'+custName+'» لم يعُد له جهاز مفعَّل — يفتح حسابه ويضغط «تفعيل الإشعارات»','error');
-            else if(_cnt>0)
-                toast('📤 أُرسل إشعار إلى '+custName+' ('+_cnt+' جهاز)','success');
-            else
-                toast('📤 أُرسل إشعار إلى '+custName,'success');
-        }
-    }catch(e){/* الإشعار كماليّ — لا يعطّل الحفظ */
-        if(_sessionRole==='admin'&&typeof toast==='function')toast('⚠️ تعذّر دفع الإشعار: '+(e&&e.code||e&&e.message||''),'error');
-    }
+        let phone=null;
+        Object.keys(_custAccCache||{}).forEach(ph=>{ if(_n((_custAccCache[ph]||{}).name)===_n(custName))phone=ph; });
+        if(!phone)return;   /* زبون بلا حساب بوابة */
+        const ts=await _db.ref('goldpro/_tokens').orderByChild('phone').equalTo(String(phone)).once('value');
+        const n=Object.keys(ts.val()||{}).length;
+        if(!n)return;       /* لم يفعّل الإشعارات — لا نكتب طلباً بلا فائدة */
+        await _db.ref('goldpro/_push').push({phone,title:title||'رافيناج',body:body||'',ts:Date.now()});
+        if(typeof toast==='function')toast('🔔 أُرسل إشعار إلى '+custName+(n>1?' ('+n+' أجهزة)':''),'success');
+    }catch(e){ console.warn('[push]',e); }
 };
 
 
