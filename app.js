@@ -1,4 +1,4 @@
-window.APP_JS_VER='v475';
+window.APP_JS_VER='v476';
 /* ═══════════ STATE ═══════════ */
 let B={دينار:0,'ذهب 730':0,'ذهب 24':0,دولار:0,vg730:0,vg24:0};
 let ops=[],invoices=[],debts=[],loans=[],rafInvoices=[],dollInvoices=[],dubaiInvoices=[];
@@ -792,7 +792,7 @@ function syncBal(){
     B['ذهب 24'] =g24.reduce((s,b)=>s+(b.w||0),0);
     /* المخزون 730 = مجموع (وزن × عيار ÷ 730) لكل قطعة */
     B['ذهب 730']=g730.reduce((s,b)=>s+(b.w||0)*((b.k||730)/730),0);
-    /* v475: رقمان بعد الفاصلة */
+    /* v476: رقمان بعد الفاصلة */
     B['ذهب 24']=Math.round(B['ذهب 24']*100)/100; B['ذهب 730']=Math.round(B['ذهب 730']*100)/100;
 }
 function _netBuckets(){
@@ -1396,7 +1396,7 @@ window.editRafInv=(id)=>{
             const wsOf={}; Object.keys(wsBars||{}).forEach(w=>(wsBars[w]||[]).forEach(b=>wsOf[b.id]=w));
             const missing=prod.filter(bid=>!in730.has(bid)&&!in24.has(bid)&&!wsOf[bid]);
             if(missing.length){
-                /* v475: فاتورة زبون خرجت سبيكتها — يُسمح بتعديل الأجرة/الثمن فقط (الوزن والعيار مقفلان) */
+                /* v476: فاتورة زبون خرجت سبيكتها — يُسمح بتعديل الأجرة/الثمن فقط (الوزن والعيار مقفلان) */
                 if(r.mode==='customer'){
                     if(!confirm('ℹ️ سبيكة هذه الفاتورة خرجت من المخزون.\n\nيمكنك تعديل الأجرة (الثمن) فقط — الوزن والعيار مقفلان حتى لا يفسد الحساب.\n\nمتابعة؟'))return;
                     window._rafFeeOnly=true;
@@ -1452,7 +1452,7 @@ window.editRafInv=(id)=>{
     _showRafEditBanner();
     toast('✏️ عدّل ثم احفظ','info');
 };
-/* v475: قفل الوزن والعيار (تعديل الأجرة فقط) */
+/* v476: قفل الوزن والعيار (تعديل الأجرة فقط) */
 window._rafLockRows=function(on){
     document.querySelectorAll('[id^="rafW_"],[id^="rafK_"]').forEach(el=>{
         if(on){el.readOnly=true;el.style.opacity='.55';el.title='مقفل — السبيكة خرجت من المخزون';}
@@ -2952,7 +2952,7 @@ function renderDebts(){
     /* وقت آخر معاملة لكل زبون (من سجلّ العمليات) للترتيب */
     const lastTx={};
     ops.forEach(o=>{ if(o&&o.c){ const t=o._ts||0; if(t>(lastTx[o.c]||0)) lastTx[o.c]=t; } });
-    /* v475: ما يُعرض «0,00» بعد التقريب يُعامَل صفراً (بقايا كسور مثل 0.003 غ) */
+    /* v476: ما يُعرض «0,00» بعد التقريب يُعامَل صفراً (بقايا كسور مثل 0.003 غ) */
     const fD=(v,d=0,unit='')=>{
         if(!v||Math.abs(v)<(d>0?0.5*Math.pow(10,-d):0.5))return'—';
         /* الأحمر (سالب) بلا إشارة − : اللون وحده يدل */
@@ -3043,7 +3043,7 @@ window.exportDebtsPdf=function(){
         (invoices||[]).forEach(i=>{const k=_profitMonthKey(i.dt);if(k)_allM.add(k);});
         (dubaiInvoices||[]).forEach(x=>{const k=_profitMonthKey(x.dt);if(k)_allM.add(k);});
         const keys=[..._allM].filter(k=>k!==_profitMk).sort().reverse();
-        /* v475: أُزيل قسم «أرباح الأشهر السابقة» من PDF الديون بطلب المستخدم */
+        /* v476: أُزيل قسم «أرباح الأشهر السابقة» من PDF الديون بطلب المستخدم */
         if(false)histRows=keys.map(k=>{
             const pr=_calcMonthProfit(k)||0; const col=pr>=0?'#16a34a':'#dc2626';
             return '<tr style="text-align:center"><td style="border:1px solid #ddd;padding:6px;font-weight:800;text-align:right">'+_mName(k)+'</td>'
@@ -3167,7 +3167,7 @@ const XFER_FEE_SENDERS = {
     'صلاح':         { sender:false, recipient:true }
 };
 function _xNorm(n){ return (n||'').trim().replace(/\s+/g,' '); }
-/* v475: كل الزبائن لهم «بأجرة» — الافتراضي: أجرة المستلِم فقط (مثل صلاح). عبد الله شلف يبقى استثناءً بأجرة المُحوِّل أيضاً */
+/* v476: كل الزبائن لهم «بأجرة» — الافتراضي: أجرة المستلِم فقط (مثل صلاح). عبد الله شلف يبقى استثناءً بأجرة المُحوِّل أيضاً */
 const XFER_FEE_DEFAULT={ sender:false, recipient:true };
 function xferFeeRule(name){ return XFER_FEE_SENDERS[_xNorm(name)]||XFER_FEE_DEFAULT; }
 let _xferWithFee=false;
@@ -5232,14 +5232,93 @@ window.appAlert=function(msg){
 
 
 /* ═══════════ نافذة تدقيق السيولة ═══════════ */
+
+/* ═══ v476: نجمة المطابقة في نوافذ التدقيق (السيولة / مخزون 24) ═══
+   نجمة واحدة فقط لكل نافذة = نقطة تدقيق: «كل شيء حتى هذا السطر مطابق لما عندي».
+   - الأسطر الأقدم منها تُعتبر مطابقة (تلوين خفيف) ولا يمكن وضع النجمة عليها.
+   - يمكن نقل النجمة إلى سطر أحدث فقط.
+   - الضغط على النجمة الحالية يلغيها ويعيد النجمة السابقة (للتراجع عن خطأ).
+   تُحفظ في السحابة (auditOk/<kind>) فتظهر في كل الأجهزة، ونسخة محلية للعمل دون إنترنت. */
+window._auditMarks=window._auditMarks||{};
+window._auditRows=window._auditRows||{};
+function _auditLoadLocal(kind){
+    try{ window._auditMarks[kind]=JSON.parse(localStorage.getItem('gp_auditok2_'+kind)||'null')||{id:null,hist:[]}; }catch(e){ window._auditMarks[kind]={id:null,hist:[]}; }
+    return window._auditMarks[kind];
+}
+function _auditSaveLocal(kind){ try{ localStorage.setItem('gp_auditok2_'+kind,JSON.stringify(window._auditMarks[kind]||{})); }catch(e){} }
+/* موضع النجمة في الترتيب الزمني (‎-1 = لا نجمة) */
+function _auditPos(kind){
+    const m=window._auditMarks[kind]||{}, ids=window._auditRows[kind]||[];
+    return m.id?ids.indexOf(m.id):-1;
+}
+function _auditState(kind,id){
+    const ids=window._auditRows[kind]||[], p=_auditPos(kind), i=ids.indexOf(id);
+    if(p<0||i<0)return 'free';
+    return i===p?'star':(i<p?'done':'free');
+}
+const _AUD_STAR='rgba(16,185,129,.30)', _AUD_DONE='rgba(16,185,129,.09)';
+function _auditRowStyle(kind,id){ const st=_auditState(kind,id); return st==='star'?`background:${_AUD_STAR};`:(st==='done'?`background:${_AUD_DONE};`:''); }
+function _auditStarCell(kind,id){
+    const st=_auditState(kind,id);
+    const ch=st==='star'?'★':(st==='done'?'✓':'☆');
+    const col=st==='star'?'#f59e0b':(st==='done'?'#10b981':'var(--t3)');
+    return `<td style="padding:.3rem .2rem;text-align:center;width:28px"><button type="button" data-st="${st}" onclick="_auditToggle('${kind}','${id||''}')" title="${st==='star'?'نقطة التدقيق — اضغط للتراجع':st==='done'?'مطابق (قبل نقطة التدقيق)':'ضع نقطة التدقيق هنا'}"
+        style="border:none;background:none;cursor:${st==='done'?'default':'pointer'};font-size:1.05rem;line-height:1;color:${col};padding:.1rem">${ch}</button></td>`;
+}
+function _auditLabel(kind){
+    const m=window._auditMarks[kind]||{}; if(!m.id||_auditPos(kind)<0)return '';
+    const ids=window._auditRows[kind]||[]; const n=_auditPos(kind)+1;
+    return '★ مطابق حتى <bdi dir="ltr">'+String(m.dt||'').replace(/</g,'&lt;')+'</bdi> ('+n+'/'+ids.length+')';
+}
+function _auditRepaint(kind,modalId){
+    const md=document.getElementById(modalId); if(!md)return;
+    md.querySelectorAll('tr[data-eid]').forEach(tr=>{
+        const id=tr.dataset.eid, st=_auditState(kind,id);
+        tr.style.background=st==='star'?_AUD_STAR:(st==='done'?_AUD_DONE:'');
+        const td=tr.querySelector('td'); if(td)td.outerHTML=_auditStarCell(kind,id);
+    });
+    const el=document.getElementById('audOkCnt_'+kind); if(el)el.innerHTML=_auditLabel(kind);
+}
+const _AUD_MODAL={cash:'cashAuditModal',g24:'g24AuditModal'};
+function _auditPush(kind){ try{ if(_baseRef)_baseRef.child('auditOk/'+kind).set(window._auditMarks[kind]||null).catch(()=>{}); }catch(e){} }
+window._auditToggle=function(kind,id){
+    if(!id)return;
+    const m=window._auditMarks[kind]||(window._auditMarks[kind]={id:null,hist:[]});
+    const st=_auditState(kind,id);
+    if(st==='done'){ toast('هذا السطر قبل نقطة التدقيق — يمكن وضع النجمة على سطر أحدث فقط','info'); return; }
+    if(st==='star'){
+        if(!confirm('إلغاء نقطة التدقيق هذه والرجوع إلى السابقة؟'))return;
+        const prev=(m.hist||[]).pop();
+        m.id=prev?prev.id:null; m.dt=prev?prev.dt:''; m.at=prev?prev.at:0;
+    }else{
+        if(m.id)(m.hist=m.hist||[]).push({id:m.id,dt:m.dt||'',at:m.at||0});
+        if(m.hist&&m.hist.length>30)m.hist=m.hist.slice(-30);
+        const tr=document.querySelector('#'+_AUD_MODAL[kind]+' tr[data-eid="'+id+'"]');
+        m.id=id; m.at=Date.now(); m.dt=tr?(tr.children[1]?.textContent||'').trim():'';
+    }
+    _auditSaveLocal(kind); _auditRepaint(kind,_AUD_MODAL[kind]); _auditPush(kind);
+};
+/* يجلب النجمة من السحابة ثم يحدّث النافذة المفتوحة */
+function _auditSyncRemote(kind,modalId){
+    try{
+        if(!_baseRef)return;
+        _baseRef.child('auditOk/'+kind).once('value').then(sn=>{
+            const v=sn.val(); if(!v||typeof v!=='object'||!('id' in v||'hist' in v))return;
+            window._auditMarks[kind]={id:v.id||null,dt:v.dt||'',at:v.at||0,hist:Array.isArray(v.hist)?v.hist:Object.values(v.hist||{})};
+            _auditSaveLocal(kind); _auditRepaint(kind,modalId);
+        }).catch(()=>{});
+    }catch(e){}
+}
 window.openCashAudit=function(){
     const r=(typeof cashAudit==='function')?cashAudit():{rows:[],final:0};
+    _auditLoadLocal('cash'); window._auditRows['cash']=r.rows.map(x=>x.id);
     let m=document.getElementById('cashAuditModal'); if(m)m.remove();
     m=document.createElement('div');m.id='cashAuditModal';
     m.style.cssText='position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:1rem';
     /* الأحدث أولاً: نعكس نسخة للعرض فقط (الرصيد التراكمي bal مُحتسب مسبقاً لكل صف) */
     const rowsH=r.rows.slice().reverse().map(x=>`
-        <tr style="border-bottom:1px solid var(--border)">
+        <tr data-eid="${x.id||''}" style="border-bottom:1px solid var(--border);${_auditRowStyle('cash',x.id)}">
+            ${_auditStarCell('cash',x.id)}
             <td style="padding:.3rem .45rem;font-size:.68rem;color:var(--t3);white-space:nowrap">${x.dt}</td>
             <td style="padding:.3rem .45rem;font-size:.72rem;font-weight:800">${x.t}${x.c?(' — '+x.c):''}</td>
             <td style="padding:.3rem .45rem;font-family:monospace;font-weight:900;letter-spacing:.5px;text-align:left;direction:ltr;color:${x.delta>=0?'var(--gr)':'var(--rd)'}">${x.delta>=0?'+':''}${fmt(x.delta,0)}</td>
@@ -5247,18 +5326,19 @@ window.openCashAudit=function(){
         </tr>`).join('');
     m.innerHTML=`<div style="background:var(--card);border:1.5px solid var(--border);border-radius:16px;max-width:640px;width:100%;max-height:84vh;display:flex;flex-direction:column;box-shadow:0 14px 50px rgba(0,0,0,.55);padding:1rem;font-family:Tajawal,sans-serif">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.55rem">
-            <h3 style="margin:0;font-size:.92rem;color:#0ea5e9">🧮 تدقيق السيولة — ${r.rows.length} عملية</h3>
+            <h3 style="margin:0;font-size:.92rem;color:#0ea5e9">🧮 تدقيق السيولة — ${r.rows.length} عملية <span id="audOkCnt_cash" style="font-size:.68rem;font-weight:800;color:#059669;margin-right:.4rem">${_auditLabel('cash')}</span></h3>
             <button onclick="document.getElementById('cashAuditModal').remove()" style="border:none;background:rgba(239,68,68,.1);color:#ef4444;border-radius:8px;width:30px;height:30px;font-weight:900;cursor:pointer">✕</button>
         </div>
         <div style="overflow-y:auto;flex:1">
             <table style="width:100%;border-collapse:collapse">
                 <thead><tr style="position:sticky;top:0;background:var(--card2)">
+                    <th style="padding:.35rem;font-size:.7rem;color:#f59e0b" title="مطابق عندي">★</th>
                     <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">التاريخ</th>
                     <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">العملية</th>
                     <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">Δ السيولة</th>
                     <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">الرصيد بعده</th>
                 </tr></thead>
-                <tbody>${rowsH||'<tr><td colspan="4" style="text-align:center;padding:1rem;color:var(--t3)">لا عمليات نقدية</td></tr>'}</tbody>
+                <tbody>${rowsH||'<tr><td colspan="5" style="text-align:center;padding:1rem;color:var(--t3)">لا عمليات نقدية</td></tr>'}</tbody>
             </table>
         </div>
         <div style="margin-top:.55rem;text-align:center;font-weight:900;font-size:.92rem">
@@ -5267,6 +5347,7 @@ window.openCashAudit=function(){
         </div></div>`;
     m.onclick=e=>{if(e.target===m)m.remove();};
     document.body.appendChild(m);
+    _auditSyncRemote('cash','cashAuditModal');
 };
 
 
@@ -5604,13 +5685,15 @@ window.sendLogWA=async(c)=>{
 
 /* عرض تدقيق مخزون الـ24: كل حركة بدلتاها ورصيد جارٍ */
 window.showG24Audit=function(){
-    /* v475: نفس شكل بطاقة «تدقيق السيولة» — نافذة وسط الشاشة وجدول 4 أعمدة */
+    /* v476: نفس شكل بطاقة «تدقيق السيولة» — نافذة وسط الشاشة وجدول 4 أعمدة */
     const r=(typeof g24Audit==='function')?g24Audit():{rows:[],final:0};
+    _auditLoadLocal('g24'); window._auditRows['g24']=r.rows.map(x=>x.id);
     let m=document.getElementById('g24AuditModal'); if(m)m.remove();
     m=document.createElement('div');m.id='g24AuditModal';
     m.style.cssText='position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:1rem';
     const rowsH=r.rows.slice().reverse().map(x=>`
-        <tr style="border-bottom:1px solid var(--border)">
+        <tr data-eid="${x.id||''}" style="border-bottom:1px solid var(--border);${_auditRowStyle('g24',x.id)}">
+            ${_auditStarCell('g24',x.id)}
             <td style="padding:.3rem .45rem;font-size:.68rem;color:var(--t3);white-space:nowrap">${x.dt}</td>
             <td style="padding:.3rem .45rem;font-size:.72rem;font-weight:800">${x.t}${x.c?(' — '+x.c):''}</td>
             <td style="padding:.3rem .45rem;font-family:monospace;font-weight:900;letter-spacing:.5px;text-align:left;direction:ltr;color:${x.delta>=0?'var(--gr)':'var(--rd)'}">${x.delta>=0?'+':''}${fmt(x.delta,2)}</td>
@@ -5618,7 +5701,7 @@ window.showG24Audit=function(){
         </tr>`).join('');
     m.innerHTML=`<div style="background:var(--card);border:1.5px solid var(--border);border-radius:16px;max-width:640px;width:100%;max-height:84vh;display:flex;flex-direction:column;box-shadow:0 14px 50px rgba(0,0,0,.55);padding:1rem;font-family:Tajawal,sans-serif">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.55rem;gap:.5rem">
-            <h3 style="margin:0;font-size:.92rem;color:#d97706">🔍 تدقيق مخزون 24 — ${r.rows.length} حركة</h3>
+            <h3 style="margin:0;font-size:.92rem;color:#d97706">🔍 تدقيق مخزون 24 — ${r.rows.length} حركة <span id="audOkCnt_g24" style="font-size:.68rem;font-weight:800;color:#059669;margin-right:.4rem">${_auditLabel('g24')}</span></h3>
             <div style="display:flex;gap:.4rem;align-items:center">
                 <button onclick="_g24FixFromAudit()" title="إدخال تصحيحي: يدخل/يخرج من مخزون 24 دون المساس بأي زبون أو دين"
                     style="border:1.5px dashed #d97706;border-radius:8px;background:rgba(217,119,6,.07);color:#d97706;padding:.3rem .7rem;font-size:.72rem;font-weight:800;font-family:Tajawal,sans-serif;cursor:pointer">🩹 تصحيح المخزون</button>
@@ -5628,12 +5711,13 @@ window.showG24Audit=function(){
         <div style="overflow-y:auto;flex:1">
             <table style="width:100%;border-collapse:collapse">
                 <thead><tr style="position:sticky;top:0;background:var(--card2)">
+                    <th style="padding:.35rem;font-size:.7rem;color:#f59e0b" title="مطابق عندي">★</th>
                     <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">التاريخ</th>
                     <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">العملية</th>
                     <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">Δ المخزون</th>
                     <th style="padding:.35rem;font-size:.66rem;color:var(--t2)">الرصيد بعده</th>
                 </tr></thead>
-                <tbody>${rowsH||'<tr><td colspan="4" style="text-align:center;padding:1rem;color:var(--t3)">لا حركات</td></tr>'}</tbody>
+                <tbody>${rowsH||'<tr><td colspan="5" style="text-align:center;padding:1rem;color:var(--t3)">لا حركات</td></tr>'}</tbody>
             </table>
         </div>
         <div style="margin-top:.55rem;text-align:center;font-weight:900;font-size:.92rem">
@@ -5641,6 +5725,7 @@ window.showG24Audit=function(){
         </div></div>`;
     m.onclick=e=>{if(e.target===m)m.remove();};
     document.body.appendChild(m);
+    _auditSyncRemote('g24','g24AuditModal');
 };
 
 

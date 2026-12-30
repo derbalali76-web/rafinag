@@ -1,4 +1,4 @@
-window.FB_JS_VER='v475';
+window.FB_JS_VER='v476';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -100,7 +100,7 @@ function _updSyncIndicator(){
         f.textContent=txt;f.style.color=clr;
     }
 }
-/* v475: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
+/* v476: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
    (القواعد تمنع إعادة كتابته) — نُسقطه من قائمة «غير محفوظ» بدل أن يعلق للأبد. */
 function _fbHealDenied(eid,e){
     try{
@@ -1327,7 +1327,7 @@ function _reproject(){
         wsBars:{workshop1:[],workshop2:[]},wsSessions:{workshop1:[],workshop2:[]},wsRotor:{workshop1:[],workshop2:[]},wsProv:{},wsProvParts:{},
         wsWorkerBars:{workshop1:[],workshop2:[]},wsWorkerSessions:{workshop1:[],workshop2:[]}
     };
-    /* v475: لقطة رصيد الزبون بعد كل عملية (للبوابة: «رصيدك حتى هذا السطر»).
+    /* v476: لقطة رصيد الزبون بعد كل عملية (للبوابة: «رصيدك حتى هذا السطر»).
        _bal = رصيده بعد الحدث، _seq = ترتيب الحدث، _bal0 = قبله (لأسطر التصحيح فقط). */
     const _nrm=x=>(x||'').trim().replace(/\s+/g,' ');
     const _balOf=c=>{ const k=_nrm(c), b={din:0,g24:0,g730:0,usd:0};
@@ -1349,7 +1349,7 @@ function _reproject(){
         }
     });
 
-    /* v475: التطبيق يعمل برقمين بعد الفاصلة — تُقرَّب الأرصدة النهائية (الزبائن + الصندوق)
+    /* v476: التطبيق يعمل برقمين بعد الفاصلة — تُقرَّب الأرصدة النهائية (الزبائن + الصندوق)
        بعد الحساب الكامل. العمليات نفسها لا تُمسّ، والفرق دائماً أقل من 0.005. */
     const _r2=v=>{ const n=+v||0; const r=Math.round(n*100)/100; return Math.abs(r)<0.005?0:r; };
     try{ st.debts.forEach(x=>{ if(x)x.a=_r2(x.a); }); }catch(e){}
@@ -1400,7 +1400,7 @@ window.cashAudit=function(){
         if(Math.abs(delta)>0.001){
             const op=(e.display&&e.display.op)||{};
             rows.push({dt:op.dt||new Date(e.ts||0).toLocaleDateString('fr-FR'),
-                t:op.t||e.type,c:op.c||e.data?.c||'',delta,bal:st.B.دينار});
+                t:op.t||e.type,c:op.c||e.data?.c||'',delta,bal:st.B.دينار,id:e.id});
         }
     });
     return{rows,final:st.B.دينار};
@@ -1426,7 +1426,7 @@ window.g24Audit=function(){
         if(Math.abs(delta)>0.001){
             const op=(e.display&&e.display.op)||{};
             rows.push({dt:op.dt||new Date(e.ts||0).toLocaleDateString('fr-FR'),
-                t:op.t||e.type,c:op.c||e.data?.c||'',delta,bal:after});
+                t:op.t||e.type,c:op.c||e.data?.c||'',delta,bal:after,id:e.id});
         }
     });
     return{rows,final:tot24(st)};
@@ -1522,7 +1522,7 @@ window._mergeRemoteEvents=function(data){
     return added;
 };
 
-/* ═══ v475: تدقيق خفيف بدل التحميل الكامل ═══
+/* ═══ v476: تدقيق خفيف بدل التحميل الكامل ═══
    يجلب مفاتيح الأحداث فقط (REST shallow=true: معرّفات بلا محتوى — بضع مئات ك.ب بدل ~28 م.ب)،
    يقارنها بالمحلي، ثم يجلب الناقص حدثاً حدثاً، ويرفع المحلي غير الموجود في السحابة
    (نفس المزامنة العكسية التي كان يقوم بها التحميل الكامل). */
@@ -1574,7 +1574,7 @@ function _forceFullSyncReal(){
     try{ _cleanFbJunk(); }catch(e){}
     try{
         const kill=[];
-        for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('firebase')>=0)kill.push(k);   /* v475: لا نحذف كاش الصور — كان يعيد تنزيلها */ }
+        for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('firebase')>=0)kill.push(k);   /* v476: لا نحذف كاش الصور — كان يعيد تنزيلها */ }
         kill.forEach(k=>{try{localStorage.removeItem(k);}catch(_){}});
     }catch(e){}
     if(typeof toast==='function')toast('⏳ جارٍ جلب كل البيانات…','info');
@@ -1766,7 +1766,7 @@ function _fbInitialLoadCore(){
     let _fullReload=true;
     try{
         const _lastFull=+(localStorage.getItem('gp_fullsync_'+(_currentUser||''))||0);
-        /* v475: الضمان الدوري لم يعد تحميلاً كاملاً (~28 م.ب لكل جهاز يومياً = أكبر تكلفة).
+        /* v476: الضمان الدوري لم يعد تحميلاً كاملاً (~28 م.ب لكل جهاز يومياً = أكبر تكلفة).
            صار «تدقيقاً خفيفاً»: قائمة مفاتيح الأحداث فقط (shallow ≈ 1٪ من الحجم) ثم جلب
            الناقص وحده. التحميل الكامل يبقى فقط لجهاز فارغ/ناقص. */
         if(_lastLocalTs>0){ _fullReload=false; if((Date.now()-_lastFull)>=_fullEveryMs)window._auditDue=true; }
