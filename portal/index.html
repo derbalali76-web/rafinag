@@ -240,6 +240,15 @@ function _start(){
   if(_ref&&_cb){try{_ref.off('value',_cb);}catch(e){}}
   _ref=_db.ref(PORTAL+'/'+_phone);
   setTimeout(()=>{ try{ enableNotif(false); }catch(e){} },1500);
+  /* v478: طلب الإذن تلقائياً عند أول لمسة للزبون (المتصفح يمنع طلبه دون لمسة) — مرة واحدة لكل جهاز */
+  try{
+    if(_notifSupported()&&Notification.permission==='default'&&!localStorage.getItem('portal_notif_asked')){
+      const once=()=>{ document.removeEventListener('click',once,true);
+        try{localStorage.setItem('portal_notif_asked','1');}catch(e){}
+        enableNotif(true); };
+      document.addEventListener('click',once,true);
+    }
+  }catch(e){}
   _cb=_ref.on('value',s=>{
     const v=s.val();
     document.getElementById('offlineBanner').style.display='none';
