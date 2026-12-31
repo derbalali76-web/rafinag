@@ -196,7 +196,8 @@ async function enableNotif(ask){
     if(r!=='granted'){ _notifBtn(r==='denied'?'denied':'off'); return; }
   }
   try{
-    const reg=await navigator.serviceWorker.register('fcm-sw.js',{scope:'./fcm/'});
+    const reg=await navigator.serviceWorker.register('fcm-sw.js?v=2',{scope:'./fcm/',updateViaCache:'none'});
+    try{ reg.update(); }catch(e){}
     for(let i=0;i<40&&!reg.active;i++)await new Promise(r=>setTimeout(r,150));
     let token=null,err=null;
     for(let a=0;a<2&&!token;a++){
@@ -214,7 +215,8 @@ async function enableNotif(ask){
     _notifBtn('on');
     if(ask)alert('✅ تم تفعيل الإشعارات — سيصلك إشعار عند كل فاتورة أو حركة على حسابك.');
     /* والبوابة مفتوحة: اعرض الإشعار أيضاً */
-    try{ firebase.messaging().onMessage(p=>{ const d=(p&&p.data)||{}; reg.showNotification(d.title||'رافيناج',{body:d.body||'',icon:'./icon-192.png',dir:'rtl',lang:'ar'}); }); }catch(e){}
+    if(!window._fgMsg){ window._fgMsg=1; try{ firebase.messaging().onMessage(p=>{ const n=(p&&p.notification)||{}, d=(p&&p.data)||{};
+      reg.showNotification(n.title||d.title||'رافيناج',{body:n.body||d.body||'',icon:'./icon-192.png',dir:'rtl',lang:'ar',tag:'f-'+Date.now(),renotify:true}); }); }catch(e){} }
   }catch(e){
     _notifBtn('off');
     if(ask)alert('تعذّر تفعيل الإشعارات: '+((e&&(e.code||e.message))||e));
