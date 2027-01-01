@@ -1,4 +1,4 @@
-window.APP_JS_VER='v479';
+window.APP_JS_VER='v480';
 /* ═══════════ STATE ═══════════ */
 let B={دينار:0,'ذهب 730':0,'ذهب 24':0,دولار:0,vg730:0,vg24:0};
 let ops=[],invoices=[],debts=[],loans=[],rafInvoices=[],dollInvoices=[],dubaiInvoices=[];
@@ -792,7 +792,7 @@ function syncBal(){
     B['ذهب 24'] =g24.reduce((s,b)=>s+(b.w||0),0);
     /* المخزون 730 = مجموع (وزن × عيار ÷ 730) لكل قطعة */
     B['ذهب 730']=g730.reduce((s,b)=>s+(b.w||0)*((b.k||730)/730),0);
-    /* v479: رقمان بعد الفاصلة */
+    /* v480: رقمان بعد الفاصلة */
     B['ذهب 24']=Math.round(B['ذهب 24']*100)/100; B['ذهب 730']=Math.round(B['ذهب 730']*100)/100;
 }
 function _netBuckets(){
@@ -1396,7 +1396,7 @@ window.editRafInv=(id)=>{
             const wsOf={}; Object.keys(wsBars||{}).forEach(w=>(wsBars[w]||[]).forEach(b=>wsOf[b.id]=w));
             const missing=prod.filter(bid=>!in730.has(bid)&&!in24.has(bid)&&!wsOf[bid]);
             if(missing.length){
-                /* v479: فاتورة زبون خرجت سبيكتها — يُسمح بتعديل الأجرة/الثمن فقط (الوزن والعيار مقفلان) */
+                /* v480: فاتورة زبون خرجت سبيكتها — يُسمح بتعديل الأجرة/الثمن فقط (الوزن والعيار مقفلان) */
                 if(r.mode==='customer'){
                     if(!confirm('ℹ️ سبيكة هذه الفاتورة خرجت من المخزون.\n\nيمكنك تعديل الأجرة (الثمن) فقط — الوزن والعيار مقفلان حتى لا يفسد الحساب.\n\nمتابعة؟'))return;
                     window._rafFeeOnly=true;
@@ -1452,7 +1452,7 @@ window.editRafInv=(id)=>{
     _showRafEditBanner();
     toast('✏️ عدّل ثم احفظ','info');
 };
-/* v479: قفل الوزن والعيار (تعديل الأجرة فقط) */
+/* v480: قفل الوزن والعيار (تعديل الأجرة فقط) */
 window._rafLockRows=function(on){
     document.querySelectorAll('[id^="rafW_"],[id^="rafK_"]').forEach(el=>{
         if(on){el.readOnly=true;el.style.opacity='.55';el.title='مقفل — السبيكة خرجت من المخزون';}
@@ -2474,6 +2474,7 @@ function renderLog(){
                     :`${out?'−':'+'}${fmt(_amt, o.m==='دينار'?0:2)} ${unit}`}
             </span>
             <button class="btn-pdf" onclick="showOpInvoice('${o.id}')" style="background:rgba(14,165,233,.12);color:#0ea5e9;margin-top:.1rem" title="عرض الفاتورة"><i class="fas fa-file-invoice"></i></button>
+            <button class="btn-pdf" onclick="openRedate('${String(o.id||'').replace(/_pty$/,'')}')" style="background:rgba(217,119,6,.12);color:#d97706;margin-top:.1rem" title="تغيير التاريخ"><i class="fas fa-calendar-alt"></i></button>
             <button class="btndel" onclick="delOp('${o.id}')" style="margin-top:.1rem"><i class="fas fa-trash-alt"></i></button>
         </div>`;
     }).join('');
@@ -2952,7 +2953,7 @@ function renderDebts(){
     /* وقت آخر معاملة لكل زبون (من سجلّ العمليات) للترتيب */
     const lastTx={};
     ops.forEach(o=>{ if(o&&o.c){ const t=o._ts||0; if(t>(lastTx[o.c]||0)) lastTx[o.c]=t; } });
-    /* v479: ما يُعرض «0,00» بعد التقريب يُعامَل صفراً (بقايا كسور مثل 0.003 غ) */
+    /* v480: ما يُعرض «0,00» بعد التقريب يُعامَل صفراً (بقايا كسور مثل 0.003 غ) */
     const fD=(v,d=0,unit='')=>{
         if(!v||Math.abs(v)<(d>0?0.5*Math.pow(10,-d):0.5))return'—';
         /* الأحمر (سالب) بلا إشارة − : اللون وحده يدل */
@@ -3013,7 +3014,7 @@ window.exportDebtsPdf=function(){
         (invoices||[]).forEach(i=>{const k=_profitMonthKey(i.dt);if(k)_months.add(k);});
         (dubaiInvoices||[]).forEach(x=>{const k=_profitMonthKey(x.dt);if(k)_months.add(k);});
         const _list=[..._months].sort().reverse();
-        _profitMk = _months.has(_curMk) ? _curMk : (_list[0]||_curMk);
+        _profitMk = window._pastView ? window._pastView : (_months.has(_curMk) ? _curMk : (_list[0]||_curMk));
         monthProfit=_calcMonthProfit(_profitMk);
     }catch(e){}
     const _isFirstMonth=false;   /* الفائدة الشهرية = ربح التداول+الرافيناج (لا مفهوم الأصول) */
@@ -3043,14 +3044,15 @@ window.exportDebtsPdf=function(){
         (invoices||[]).forEach(i=>{const k=_profitMonthKey(i.dt);if(k)_allM.add(k);});
         (dubaiInvoices||[]).forEach(x=>{const k=_profitMonthKey(x.dt);if(k)_allM.add(k);});
         const keys=[..._allM].filter(k=>k!==_profitMk).sort().reverse();
-        /* v479: أُزيل قسم «أرباح الأشهر السابقة» من PDF الديون بطلب المستخدم */
+        /* v480: أُزيل قسم «أرباح الأشهر السابقة» من PDF الديون بطلب المستخدم */
         if(false)histRows=keys.map(k=>{
             const pr=_calcMonthProfit(k)||0; const col=pr>=0?'#16a34a':'#dc2626';
             return '<tr style="text-align:center"><td style="border:1px solid #ddd;padding:6px;font-weight:800;text-align:right">'+_mName(k)+'</td>'
                 +'<td style="border:1px solid #ddd;padding:6px;color:'+col+';font-weight:800">'+(pr>=0?'+':'')+fmt(Math.abs(pr),0)+' \u062f\u062c</td></tr>';
         }).join('');
     }catch(e){}
-    const dt=new Date().toLocaleDateString('fr-FR');
+    /* v480: تصدير شهر سابق → التاريخ = آخر يوم في ذلك الشهر */
+    const dt=window._pastView?(()=>{const q=window._pastView.split('-').map(Number);return new Date(q[0],q[1],0).toLocaleDateString('fr-FR')+' (نهاية الشهر)';})():new Date().toLocaleDateString('fr-FR');
     const mpCol=(monthProfit==null?'#888':(monthProfit>=0?'#16a34a':'#dc2626'));
     /* مكوّنات الفائدة للعرض التفصيلي في الدفتر (مطابق لنافذة الفائدة الشهرية):
        رافيناج + بيع/شراء + لابارت. الإجمالي = _pdfGross (قبل المصاريف). */
@@ -3167,7 +3169,7 @@ const XFER_FEE_SENDERS = {
     'صلاح':         { sender:false, recipient:true }
 };
 function _xNorm(n){ return (n||'').trim().replace(/\s+/g,' '); }
-/* v479: كل الزبائن لهم «بأجرة» — الافتراضي: أجرة المستلِم فقط (مثل صلاح). عبد الله شلف يبقى استثناءً بأجرة المُحوِّل أيضاً */
+/* v480: كل الزبائن لهم «بأجرة» — الافتراضي: أجرة المستلِم فقط (مثل صلاح). عبد الله شلف يبقى استثناءً بأجرة المُحوِّل أيضاً */
 const XFER_FEE_DEFAULT={ sender:false, recipient:true };
 function xferFeeRule(name){ return XFER_FEE_SENDERS[_xNorm(name)]||XFER_FEE_DEFAULT; }
 let _xferWithFee=false;
@@ -5233,7 +5235,7 @@ window.appAlert=function(msg){
 
 /* ═══════════ نافذة تدقيق السيولة ═══════════ */
 
-/* ═══ v479: نجمة المطابقة في نوافذ التدقيق (السيولة / مخزون 24) ═══
+/* ═══ v480: نجمة المطابقة في نوافذ التدقيق (السيولة / مخزون 24) ═══
    نجمة واحدة فقط لكل نافذة = نقطة تدقيق: «كل شيء حتى هذا السطر مطابق لما عندي».
    - الأسطر الأقدم منها تُعتبر مطابقة (تلوين خفيف) ولا يمكن وضع النجمة عليها.
    - يمكن نقل النجمة إلى سطر أحدث فقط.
@@ -5685,7 +5687,7 @@ window.sendLogWA=async(c)=>{
 
 /* عرض تدقيق مخزون الـ24: كل حركة بدلتاها ورصيد جارٍ */
 window.showG24Audit=function(){
-    /* v479: نفس شكل بطاقة «تدقيق السيولة» — نافذة وسط الشاشة وجدول 4 أعمدة */
+    /* v480: نفس شكل بطاقة «تدقيق السيولة» — نافذة وسط الشاشة وجدول 4 أعمدة */
     const r=(typeof g24Audit==='function')?g24Audit():{rows:[],final:0};
     _auditLoadLocal('g24'); window._auditRows['g24']=r.rows.map(x=>x.id);
     let m=document.getElementById('g24AuditModal'); if(m)m.remove();
@@ -5951,4 +5953,90 @@ window.editRecvInv=function(id){
     _addGT730Bar(null,null,true);   /* سطر فارغ للإضافة */
     try{showGTBalance();window.calcGTEq();}catch(e){}
     toast('✏️ عدّل السبائك ثم احفظ — سيُستبدل الوصل القديم','info');
+};
+
+
+/* ═══ v480: تغيير تاريخ عملية (من السجل / أرشيف الورشة) ═══ */
+window.openRedate=function(eid){
+    if(typeof _sessionRole!=='undefined'&&_sessionRole&&_sessionRole!=='admin')return toast('تغيير التاريخ للمسؤول فقط','error');
+    const e=(_allEvents||[]).find(x=>x&&x.id===eid);
+    if(!e){ toast('⚠️ هذه العملية قديمة (قبل نظام الأحداث) — لا يمكن تغيير تاريخها','error'); return; }
+    const cur=new Date((typeof _effTs==='function'?_effTs(e):e.ts)||Date.now());
+    const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const op=(e.display&&e.display.op)||{};
+    const lbl=(op.t||(e.type==='WS_SESSION'?'حساب ورشة':e.type))+(op.c?(' — '+op.c):'');
+    let m=document.getElementById('redateModal'); if(m)m.remove();
+    m=document.createElement('div'); m.id='redateModal';
+    m.style.cssText='position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:1rem';
+    m.innerHTML=`<div style="background:var(--card);border:1.5px solid var(--border);border-radius:16px;max-width:360px;width:100%;padding:1.1rem;font-family:Tajawal,sans-serif;direction:rtl;box-shadow:0 14px 50px rgba(0,0,0,.5)">
+        <h3 style="margin:0 0 .35rem;font-size:.95rem;color:#d97706">📅 تغيير التاريخ</h3>
+        <div style="font-size:.78rem;font-weight:800;color:var(--t2);margin-bottom:.15rem">${String(lbl).replace(/</g,'&lt;')}</div>
+        <div style="font-size:.7rem;color:var(--t3);margin-bottom:.7rem">التاريخ الحالي: <b dir="ltr">${cur.toLocaleDateString('fr-FR')}</b> — تبقى الساعة كما هي.</div>
+        <input type="date" id="redateInp" value="${iso(cur)}" style="width:100%;padding:.6rem;border-radius:10px;border:1.5px solid var(--border);font-size:1rem;box-sizing:border-box;margin-bottom:.8rem">
+        <div style="display:flex;gap:.5rem">
+            <button id="redateOk" style="flex:1;padding:.6rem;border:none;border-radius:10px;background:#d97706;color:#fff;font-weight:900;font-family:inherit;cursor:pointer">حفظ التاريخ</button>
+            <button onclick="document.getElementById('redateModal').remove()" style="flex:1;padding:.6rem;border:1.5px solid var(--border);border-radius:10px;background:none;color:var(--t2);font-weight:800;font-family:inherit;cursor:pointer">إلغاء</button>
+        </div>
+        <div style="font-size:.62rem;color:var(--t3);margin-top:.6rem;line-height:1.5">العملية نفسها لا تتغيّر — يتغيّر تاريخها فقط، فتنتقل إلى الشهر/اليوم الجديد في السجل والأرشيف والفائدة الشهرية.</div>
+    </div>`;
+    m.onclick=ev=>{ if(ev.target===m)m.remove(); };
+    document.body.appendChild(m);
+    document.getElementById('redateOk').onclick=()=>{
+        const v=document.getElementById('redateInp').value;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return toast('اختر تاريخاً','error');
+        if(v===iso(cur)){ m.remove(); return; }
+        emitEvent('REDATE',{target:eid,date:v},{});
+        m.remove();
+        toast('✅ تغيّر التاريخ إلى '+v.split('-').reverse().join('/'),'success');
+        setTimeout(()=>{ try{ if(typeof renderLog==='function')renderLog(); }catch(_){} try{ if(typeof renderWsArchive==='function')renderWsArchive(); }catch(_){} },150);
+    };
+};
+/* أرشيف الورشة: تاريخ جلسة محفوظة */
+window.wsRedateSession=function(sid){
+    const e=(_allEvents||[]).find(x=>x&&x.type==='WS_SESSION'&&x.data&&x.data.session&&x.data.session.id===sid);
+    if(!e)return toast('⚠️ لم أجد حدث هذه الجلسة (جلسة قديمة)','error');
+    openRedate(e.id);
+};
+
+/* ═══ v480: تصدير PDF الديون لشهر سابق ═══
+   يعيد الحساب مؤقتاً بكل العمليات حتى نهاية الشهر المختار (مع كل الحذوفات وتغييرات التاريخ)،
+   فيطبع الديون والمخزون والفائدة كما كانت في آخر ذلك الشهر، ثم يعود للحاضر. */
+window.exportDebtsPdfMonth=function(mk){
+    const p=String(mk||'').split('-').map(Number);
+    if(p.length!==2||!p[0]||!p[1])return exportDebtsPdf();
+    const end=new Date(p[0],p[1],1).getTime();
+    const saved=_allEvents;
+    const rm=_redateMap(saved);
+    try{
+        window._pastView=mk;
+        _allEvents=saved.filter(e=>e&&(e.type==='VOID'||e.type==='REDATE'||((rm[e.id]?_redateEvt(e,rm[e.id]).ts:(e.ts||0))<end)));
+        _reproject();
+        exportDebtsPdf();
+    }catch(e){ console.error(e); toast('تعذّر تصدير ذلك الشهر','error'); }
+    finally{
+        _allEvents=saved; window._pastView=null;
+        _reproject();
+    }
+};
+window.openDebtsPdfPicker=function(){
+    const AR=['جانفي','فيفري','مارس','أفريل','ماي','جوان','جويلية','أوت','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    const now=new Date(); const opts=[];
+    for(let i=0;i<13;i++){ const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+        const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+        opts.push(`<option value="${i===0?'now':k}">${i===0?'الآن (الحالي)':('نهاية '+AR[d.getMonth()]+' '+d.getFullYear())}</option>`); }
+    let m=document.getElementById('debtPdfPick'); if(m)m.remove();
+    m=document.createElement('div'); m.id='debtPdfPick';
+    m.style.cssText='position:fixed;inset:0;z-index:2147483200;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:1rem';
+    m.innerHTML=`<div style="background:var(--card);border:1.5px solid var(--border);border-radius:16px;max-width:340px;width:100%;padding:1.1rem;font-family:Tajawal,sans-serif;direction:rtl">
+        <h3 style="margin:0 0 .6rem;font-size:.95rem;color:#dc2626">📄 تصدير PDF الديون</h3>
+        <select id="debtPdfMk" style="width:100%;padding:.6rem;border-radius:10px;border:1.5px solid var(--border);font-size:.95rem;font-family:inherit;margin-bottom:.8rem">${opts.join('')}</select>
+        <div style="display:flex;gap:.5rem">
+            <button id="debtPdfGo" style="flex:1;padding:.6rem;border:none;border-radius:10px;background:#dc2626;color:#fff;font-weight:900;font-family:inherit;cursor:pointer">تصدير</button>
+            <button onclick="document.getElementById('debtPdfPick').remove()" style="flex:1;padding:.6rem;border:1.5px solid var(--border);border-radius:10px;background:none;color:var(--t2);font-weight:800;font-family:inherit;cursor:pointer">إلغاء</button>
+        </div>
+        <div style="font-size:.62rem;color:var(--t3);margin-top:.6rem;line-height:1.5">الشهر السابق: الديون والمخزون كما كانت في آخر يوم منه، وفائدته هو.</div>
+    </div>`;
+    m.onclick=ev=>{ if(ev.target===m)m.remove(); };
+    document.body.appendChild(m);
+    document.getElementById('debtPdfGo').onclick=()=>{ const v=document.getElementById('debtPdfMk').value; m.remove(); if(v==='now')exportDebtsPdf(); else exportDebtsPdfMonth(v); };
 };

@@ -1,4 +1,4 @@
-window.FB_JS_VER='v479';
+window.FB_JS_VER='v480';
 /* ═══════════ FIREBASE ═══════════ */
 const _fbConfig={
     apiKey:"AIzaSyDevHwoNCKXGm-G8GJc_Z5eZwcSPuQS9wI",
@@ -100,7 +100,7 @@ function _updSyncIndicator(){
         f.textContent=txt;f.style.color=clr;
     }
 }
-/* v479: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
+/* v480: كتابة مرفوضة (PERMISSION_DENIED) لحدث موجود أصلاً في السحابة = رُفع سابقاً
    (القواعد تمنع إعادة كتابته) — نُسقطه من قائمة «غير محفوظ» بدل أن يعلق للأبد. */
 function _fbHealDenied(eid,e){
     try{
@@ -1289,10 +1289,7 @@ window._custBalUpToTs=function(cust,uptoTs){
     const _vE=_allEvents.filter(e=>e.type==='VOID');
     const _vT=new Set(_vE.map(e=>e.data?.voids).filter(Boolean));
     const voidedIds=new Set(_vE.filter(e=>!_vT.has(e.id)).map(e=>e.data?.voids).filter(Boolean));
-    const live=_allEvents
-        .filter(e=>e.type!=='VOID'&&!voidedIds.has(e.id))
-        .filter(e=>(e.ts||0)<=uptoTs)
-        .sort((a,b)=>((a.ts||0)-(b.ts||0))||String(a.id).localeCompare(String(b.id)));
+    const live=_applyRedates(_allEvents.filter(e=>e.type!=='VOID'&&!voidedIds.has(e.id))).filter(e=>(e.ts||0)<=uptoTs);
     const st={
         B:{دينار:0,دولار:0,'ذهب 730':0,'ذهب 24':0,vg730:0,vg24:0},
         g730:[],g24:[],debts:[],loans:[],
@@ -1316,9 +1313,7 @@ function _reproject(){
        (رفع + عودة عبر child_added)، لا يُحسب مرتين. */
     const _dedup=[], _seen=new Set();
     for(const e of _allEvents){ if(e&&e.id){ if(_seen.has(e.id))continue; _seen.add(e.id); } _dedup.push(e); }
-    const live=_dedup
-        .filter(e=>e.type!=='VOID'&&!voidedIds.has(e.id))
-        .sort((a,b)=>((a.ts||0)-(b.ts||0))||String(a.id).localeCompare(String(b.id)));
+    const live=_applyRedates(_dedup.filter(e=>e.type!=='VOID'&&!voidedIds.has(e.id)),_dedup);
 
     const st={
         B:{دينار:0,دولار:0,'ذهب 730':0,'ذهب 24':0,vg730:0,vg24:0},
@@ -1327,7 +1322,7 @@ function _reproject(){
         wsBars:{workshop1:[],workshop2:[]},wsSessions:{workshop1:[],workshop2:[]},wsRotor:{workshop1:[],workshop2:[]},wsProv:{},wsProvParts:{},
         wsWorkerBars:{workshop1:[],workshop2:[]},wsWorkerSessions:{workshop1:[],workshop2:[]}
     };
-    /* v479: لقطة رصيد الزبون بعد كل عملية (للبوابة: «رصيدك حتى هذا السطر»).
+    /* v480: لقطة رصيد الزبون بعد كل عملية (للبوابة: «رصيدك حتى هذا السطر»).
        _bal = رصيده بعد الحدث، _seq = ترتيب الحدث، _bal0 = قبله (لأسطر التصحيح فقط). */
     const _nrm=x=>(x||'').trim().replace(/\s+/g,' ');
     const _balOf=c=>{ const k=_nrm(c), b={din:0,g24:0,g730:0,usd:0};
@@ -1349,7 +1344,7 @@ function _reproject(){
         }
     });
 
-    /* v479: التطبيق يعمل برقمين بعد الفاصلة — تُقرَّب الأرصدة النهائية (الزبائن + الصندوق)
+    /* v480: التطبيق يعمل برقمين بعد الفاصلة — تُقرَّب الأرصدة النهائية (الزبائن + الصندوق)
        بعد الحساب الكامل. العمليات نفسها لا تُمسّ، والفرق دائماً أقل من 0.005. */
     const _r2=v=>{ const n=+v||0; const r=Math.round(n*100)/100; return Math.abs(r)<0.005?0:r; };
     try{ st.debts.forEach(x=>{ if(x)x.a=_r2(x.a); }); }catch(e){}
@@ -1371,6 +1366,7 @@ function _reproject(){
     try{if(typeof _renderTarbahList==='function')_renderTarbahList();}catch(e){}
 
     syncBal();
+    if(window._pastView)return;   /* v480: إسقاط مؤقت لشهر سابق (تصدير PDF) — بلا واجهة ولا نشر */
     if(typeof updAll==='function')updAll();
     /* بوابة الزبون تعيش على الشاشة — أنعشها مع كل حدث وارد (تصحيح فاتورة، رصيد، قيد جديد...) */
     if(window._roleLock==='customer'&&typeof renderCustomerPortal==='function'){
@@ -1381,13 +1377,65 @@ function _reproject(){
 }
 
 /* ═══════════ تدقيق السيولة: دلتا كل حدث ورصيد جارٍ ═══════════ */
+/* ═══ v480: تغيير تاريخ عملية (REDATE) ═══
+   حدث REDATE {target, date:'YYYY-MM-DD'} يغيّر تاريخ حدث آخر دون لمس محتواه:
+   عند الإسقاط يُنسخ الحدث الهدف بتاريخ جديد (نفس الساعة) وتُحدَّث حقول التاريخ النصية
+   (dt / date / _ts) داخله، ثم يُعاد ترتيب الأحداث. آخر REDATE حيّ هو المعتمد،
+   وحذفه (VOID) يعيد التاريخ الأصلي. */
+function _redateMap(evs){
+    const map={};
+    try{
+        const vE=evs.filter(e=>e&&e.type==='VOID');
+        const vT=new Set(vE.map(e=>e.data&&e.data.voids).filter(Boolean));
+        const dead=new Set(vE.filter(e=>!vT.has(e.id)).map(e=>e.data&&e.data.voids).filter(Boolean));
+        evs.filter(e=>e&&e.type==='REDATE'&&!dead.has(e.id)&&e.data&&e.data.target&&/^\d{4}-\d{2}-\d{2}$/.test(e.data.date||''))
+           .sort((a,b)=>(a.ts||0)-(b.ts||0))
+           .forEach(e=>{ map[e.data.target]=e.data.date; });
+    }catch(e){}
+    return map;
+}
+function _redateEvt(e,date){
+    try{
+        const c=JSON.parse(JSON.stringify(e));
+        const o=new Date(e.ts||Date.now());
+        const p=date.split('-').map(Number);
+        const nt=new Date(p[0],p[1]-1,p[2],o.getHours(),o.getMinutes(),o.getSeconds(),o.getMilliseconds()).getTime();
+        const nd=new Date(nt), dd=String(nd.getDate()).padStart(2,'0'), mm=String(nd.getMonth()+1).padStart(2,'0'), yy=String(nd.getFullYear());
+        const frShort=nd.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+        const fixDt=v=>{
+            if(/\d{2}\/\d{2}\/\d{4}/.test(v))return v.replace(/\d{2}\/\d{2}\/\d{4}/,dd+'/'+mm+'/'+yy);
+            if(/\d{4}-\d{2}-\d{2}/.test(v))return v.replace(/\d{4}-\d{2}-\d{2}/,yy+'-'+mm+'-'+dd);
+            if(/^\d{1,2}\s+\S+/.test(v))return frShort;
+            return v;
+        };
+        const walk=obj=>{
+            if(!obj||typeof obj!=='object')return;
+            Object.keys(obj).forEach(k=>{
+                const v=obj[k];
+                if(typeof v==='string'&&(k==='dt'||k==='date'))obj[k]=fixDt(v);
+                else if(typeof v==='number'&&k==='_ts')obj[k]=nt;
+                else if(v&&typeof v==='object')walk(v);
+            });
+        };
+        walk(c.data); walk(c.display);
+        c.ts=nt; c._redated=date; c._origTs=e.ts;
+        return c;
+    }catch(_){ return e; }
+}
+/* يطبّق تغييرات التاريخ على قائمة أحداث حيّة، ويزيل أحداث REDATE نفسها، ثم يرتّب */
+function _applyRedates(live,all){
+    const m=_redateMap(all||_allEvents);
+    const out=live.filter(e=>e&&e.type!=='REDATE').map(e=>m[e.id]?_redateEvt(e,m[e.id]):e);
+    return out.sort((a,b)=>((a.ts||0)-(b.ts||0))||String(a.id).localeCompare(String(b.id)));
+}
+window._effTs=function(e,map){ const m=map||_redateMap(_allEvents); return m[e.id]?_redateEvt(e,m[e.id]).ts:(e.ts||0); };
+
 window.cashAudit=function(){
     /* الإلغاءات الحية فقط: إلغاءٌ أُلغي هو نفسه (استرجاع من السلة) لا يُعتدّ به */
     const _vE=_allEvents.filter(e=>e.type==='VOID');
     const _vTargets=new Set(_vE.map(e=>e.data?.voids).filter(Boolean));
     const voided=new Set(_vE.filter(e=>!_vTargets.has(e.id)).map(e=>e.data?.voids).filter(Boolean));
-    const live=_allEvents.filter(e=>e.type!=='VOID'&&!voided.has(e.id))
-        .sort((a,b)=>((a.ts||0)-(b.ts||0))||String(a.id).localeCompare(String(b.id)));
+    const live=_applyRedates(_allEvents.filter(e=>e.type!=='VOID'&&!voided.has(e.id)));
     const st={B:{'دينار':0,'دولار':0,'ذهب 730':0,'ذهب 24':0,vg730:0,vg24:0},
         g730:[],g24:[],debts:[],loans:[],ops:[],invoices:[],dollInvoices:[],rafInvoices:[],dubaiInvoices:[],
         wsBars:{workshop1:[],workshop2:[]},wsSessions:{workshop1:[],workshop2:[]},wsRotor:{workshop1:[],workshop2:[]},wsProv:{},wsProvParts:{},
@@ -1410,8 +1458,7 @@ window.g24Audit=function(){
     const _vE=_allEvents.filter(e=>e.type==='VOID');
     const _vT=new Set(_vE.map(e=>e.data?.voids).filter(Boolean));
     const voided=new Set(_vE.filter(e=>!_vT.has(e.id)).map(e=>e.data?.voids).filter(Boolean));
-    const live=_allEvents.filter(e=>e.type!=='VOID'&&!voided.has(e.id))
-        .sort((a,b)=>((a.ts||0)-(b.ts||0))||String(a.id).localeCompare(String(b.id)));
+    const live=_applyRedates(_allEvents.filter(e=>e.type!=='VOID'&&!voided.has(e.id)));
     const st={B:{'دينار':0,'دولار':0,'ذهب 730':0,'ذهب 24':0,vg730:0,vg24:0},
         g730:[],g24:[],debts:[],loans:[],ops:[],invoices:[],dollInvoices:[],rafInvoices:[],dubaiInvoices:[],
         wsBars:{workshop1:[],workshop2:[]},wsSessions:{workshop1:[],workshop2:[]},wsRotor:{workshop1:[],workshop2:[]},wsProv:{},wsProvParts:{},
@@ -1522,7 +1569,7 @@ window._mergeRemoteEvents=function(data){
     return added;
 };
 
-/* ═══ v479: تدقيق خفيف بدل التحميل الكامل ═══
+/* ═══ v480: تدقيق خفيف بدل التحميل الكامل ═══
    يجلب مفاتيح الأحداث فقط (REST shallow=true: معرّفات بلا محتوى — بضع مئات ك.ب بدل ~28 م.ب)،
    يقارنها بالمحلي، ثم يجلب الناقص حدثاً حدثاً، ويرفع المحلي غير الموجود في السحابة
    (نفس المزامنة العكسية التي كان يقوم بها التحميل الكامل). */
@@ -1574,7 +1621,7 @@ function _forceFullSyncReal(){
     try{ _cleanFbJunk(); }catch(e){}
     try{
         const kill=[];
-        for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('firebase')>=0)kill.push(k);   /* v479: لا نحذف كاش الصور — كان يعيد تنزيلها */ }
+        for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('firebase')>=0)kill.push(k);   /* v480: لا نحذف كاش الصور — كان يعيد تنزيلها */ }
         kill.forEach(k=>{try{localStorage.removeItem(k);}catch(_){}});
     }catch(e){}
     if(typeof toast==='function')toast('⏳ جارٍ جلب كل البيانات…','info');
@@ -1766,7 +1813,7 @@ function _fbInitialLoadCore(){
     let _fullReload=true;
     try{
         const _lastFull=+(localStorage.getItem('gp_fullsync_'+(_currentUser||''))||0);
-        /* v479: الضمان الدوري لم يعد تحميلاً كاملاً (~28 م.ب لكل جهاز يومياً = أكبر تكلفة).
+        /* v480: الضمان الدوري لم يعد تحميلاً كاملاً (~28 م.ب لكل جهاز يومياً = أكبر تكلفة).
            صار «تدقيقاً خفيفاً»: قائمة مفاتيح الأحداث فقط (shallow ≈ 1٪ من الحجم) ثم جلب
            الناقص وحده. التحميل الكامل يبقى فقط لجهاز فارغ/ناقص. */
         if(_lastLocalTs>0){ _fullReload=false; if((Date.now()-_lastFull)>=_fullEveryMs)window._auditDue=true; }

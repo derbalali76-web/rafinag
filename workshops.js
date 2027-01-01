@@ -486,6 +486,7 @@ function renderWsArchive(){
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem">
                     <span style="font-weight:800;font-size:.76rem">${s.date} — ${s.lingotsCount||0} سبيكة</span>
                     <span>
+                        <button onclick="wsRedateSession('${s.id}')" title="تغيير تاريخ الحساب" style="background:none;border:none;color:#d97706;cursor:pointer;font-size:.9rem">📅</button>
                         <button onclick="wsSessionPdf('${s.id}')" title="حفظ الحساب PDF" style="background:none;border:none;color:var(--bl);cursor:pointer;font-size:.9rem">📄</button>
                         <button onclick="wsDelSession('${s.id}')" style="background:none;border:none;color:var(--rd);cursor:pointer;font-size:.85rem">🗑️</button>
                     </span>
